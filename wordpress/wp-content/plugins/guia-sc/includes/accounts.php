@@ -254,21 +254,21 @@ function gsc_google_advertiser(int $id): bool {
 }
 
 function gsc_google_callback_url(): string {
-    return add_query_arg('action', 'gsc_google_return', admin_url('admin-post.php'));
+    return gsc_google_route_url('google_return');
 }
 
 function gsc_google_url(string $next, bool $link = false, bool $register = false): string {
-    $args = ['action' => 'gsc_google_start', 'redirect_to' => $next];
+    $args = ['redirect_to' => $next];
     if ($register) {
         $args['cadastro'] = '1';
     }
-    $url = add_query_arg($args, admin_url('admin-post.php'));
+    $url = gsc_google_route_url('google_start', $args);
     return $link ? wp_nonce_url($url, 'gsc_google_link') : $url;
 }
 
 function gsc_oauth_cookie(string $value, int $expires): void {
     setcookie('gsc_oauth', $value, [
-        'expires' => $expires, 'path' => wp_parse_url(admin_url('admin-post.php'), PHP_URL_PATH),
+        'expires' => $expires, 'path' => wp_parse_url(gsc_google_callback_url(), PHP_URL_PATH),
         'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax',
     ]);
 }
@@ -393,11 +393,8 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
     return $owner;
 }
 
-foreach (['start', 'return'] as $gsc_oauth_step) {
-    add_action('admin_post_gsc_google_' . $gsc_oauth_step, 'gsc_google_' . $gsc_oauth_step);
-    add_action('admin_post_nopriv_gsc_google_' . $gsc_oauth_step, 'gsc_google_' . $gsc_oauth_step);
-}
-unset($gsc_oauth_step);
+add_action('gsc_oauth_google_start', 'gsc_google_start');
+add_action('gsc_oauth_google_return', 'gsc_google_return');
 
 function gsc_account_form(string $mode): string {
     $destination = gsc_input($_GET, 'redirect_to');

@@ -6,7 +6,7 @@ const GSC_GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const GSC_GMAIL_REFRESH_OPTION = 'gsc_gmail_refresh_token';
 
 function gsc_gmail_callback_url(): string {
-    return add_query_arg('action', 'gsc_gmail_return', admin_url('admin-post.php'));
+    return gsc_google_route_url('gmail_return');
 }
 
 function gsc_gmail_selected(): bool {
@@ -84,16 +84,16 @@ function gsc_gmail_settings(): void {
         <?php if ($config) : ?>
             <p>Autorize a conta <strong><?php echo esc_html($config['from']); ?></strong>. A permissão solicitada é de envio de e-mails.</p>
             <p><?php echo $connected ? 'Autorização salva no site.' : 'Aguardando autorização.'; ?></p>
-            <form action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-                <?php gsc_action_form('gsc_gmail_connect'); ?>
+            <form action="<?php echo esc_url(gsc_google_route_url('gmail_connect')); ?>" method="post">
+                <?php wp_nonce_field('gsc_gmail_connect'); ?>
                 <?php submit_button($connected ? 'Autorizar novamente' : 'Autorizar Gmail', 'primary', 'submit', false); ?>
             </form>
         <?php else : ?>
             <p>Preencha a configuração do Gmail no servidor para autorizar uma conta.</p>
         <?php endif; ?>
         <?php if ($stored !== '') : ?>
-            <form action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-                <?php gsc_action_form('gsc_gmail_disconnect'); ?>
+            <form action="<?php echo esc_url(gsc_google_route_url('gmail_disconnect')); ?>" method="post">
+                <?php wp_nonce_field('gsc_gmail_disconnect'); ?>
                 <?php submit_button('Remover autorização do site', 'secondary', 'submit', false); ?>
             </form>
         <?php endif; ?>
@@ -115,7 +115,7 @@ function gsc_gmail_admin(?string $action = null): void {
     }
 }
 
-add_action('admin_post_gsc_gmail_connect', static function (): void {
+add_action('gsc_oauth_gmail_connect', static function (): void {
     gsc_gmail_admin('gsc_gmail_connect');
     $config = gsc_gmail_config();
     if (!$config || (!is_ssl() && wp_get_environment_type() !== 'local')) {
@@ -135,7 +135,7 @@ add_action('admin_post_gsc_gmail_connect', static function (): void {
     ], $verifier);
 });
 
-add_action('admin_post_gsc_gmail_return', static function (): void {
+add_action('gsc_oauth_gmail_return', static function (): void {
     gsc_gmail_admin();
     $config = gsc_gmail_config();
     $state = gsc_input($_GET, 'state');
@@ -166,7 +166,7 @@ add_action('admin_post_gsc_gmail_return', static function (): void {
     gsc_redirect(gsc_gmail_settings_url('conectado'));
 });
 
-add_action('admin_post_gsc_gmail_disconnect', static function (): void {
+add_action('gsc_oauth_gmail_disconnect', static function (): void {
     gsc_gmail_admin('gsc_gmail_disconnect');
     delete_option(GSC_GMAIL_REFRESH_OPTION);
     gsc_redirect(gsc_gmail_settings_url('desconectado'));

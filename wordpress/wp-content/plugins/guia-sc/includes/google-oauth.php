@@ -6,6 +6,28 @@ function gsc_google_setting(string $name): string {
     return defined($name) ? gsc_integration($name) : trim((string) getenv($name));
 }
 
+function gsc_google_route_url(string $step, array $arguments = []): string {
+    return add_query_arg(['gsc_oauth' => $step] + $arguments, home_url('/index.php'));
+}
+
+add_action('template_redirect', static function (): void {
+    $step = gsc_input($_GET, 'gsc_oauth');
+    $methods = [
+        'google_start' => 'GET', 'google_return' => 'GET', 'gmail_return' => 'GET',
+        'gmail_connect' => 'POST', 'gmail_disconnect' => 'POST',
+    ];
+    if (!isset($methods[$step])) {
+        return;
+    }
+    // OAuth returns on the public origin, including at hosts that protect /wp-admin.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== $methods[$step]) {
+        nocache_headers();
+        wp_die('Método não permitido.', '', ['response' => 405]);
+    }
+    do_action('gsc_oauth_' . $step);
+    exit;
+}, 0);
+
 function gsc_google_base64url(string $bytes): string {
     return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
 }

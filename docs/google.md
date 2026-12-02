@@ -13,7 +13,7 @@ O Guia usa WordPress 6.6 ou posterior, PHP 8.1 ou posterior, OpenSSL, MySQL ou M
 | Acesso a dados | `openid`, `email`, `profile`. O Console pode exibir os dois últimos como `https://www.googleapis.com/auth/userinfo.email` e `https://www.googleapis.com/auth/userinfo.profile`. | `https://www.googleapis.com/auth/gmail.send` |
 | Clientes → Tipo | Aplicativo da Web | Aplicativo da Web |
 | Origens JavaScript autorizadas | Deixe em branco | Deixe em branco |
-| Redirecionamento autorizado | `https://guiadesaocarlos.com.br/wp-admin/admin-post.php?action=gsc_google_return` | `https://guiadesaocarlos.com.br/wp-admin/admin-post.php?action=gsc_gmail_return` |
+| Redirecionamento autorizado | `https://guiadesaocarlos.com.br/index.php?gsc_oauth=google_return` | `https://guiadesaocarlos.com.br/index.php?gsc_oauth=gmail_return` |
 
 Em **Branding** preencha e-mail de suporte, contato do desenvolvedor e domínio autorizado `guiadesaocarlos.com.br`. Use `https://guiadesaocarlos.com.br/` como página inicial, `https://guiadesaocarlos.com.br/?page_id=27` como política de privacidade e `https://guiadesaocarlos.com.br/?page_id=26` como termos de uso. Verifique o domínio no Search Console se a Central de verificação pedir. Em projetos externos em teste, inclua a conta usada na homologação em **Público-alvo → Usuários de teste** quando aplicável.
 
@@ -33,7 +33,7 @@ Use o [modelo `.env.example`](../.env.example). A hospedagem deve carregar esses
 | `GSC_GMAIL_TOKEN_KEY` | Chave AES de 32 bytes em Base64. Gere com `openssl rand -base64 32` no servidor. Guarde a chave no gerenciador de segredos. |
 | `GSC_TRANSACTIONAL_TRANSPORT` | `wordpress` para manter o envio atual. `gmail` após autorizar e validar a caixa. |
 
-Mantenha os segredos e o arquivo com valores fora do repositório, da pasta pública e dos logs. Alterar a chave, o cliente ou o endereço da caixa exige nova autorização. Caso o site use proxy/CDN, configure o WordPress para reconhecer HTTPS e mantenha `/wp-admin/admin-post.php` fora do cache. Suprima a query string dos registros de acesso a essa rota quando a hospedagem permitir, pois nela chegam o código de autorização e o `state`.
+Mantenha os segredos e o arquivo com valores fora do repositório, da pasta pública e dos logs. Alterar a chave, o cliente ou o endereço da caixa exige nova autorização. Caso o site use proxy/CDN, configure o WordPress para reconhecer HTTPS e exclua do cache as requisições a `/index.php` com o parâmetro `gsc_oauth`. Suprima a query string dos registros de acesso para essas requisições quando a hospedagem permitir, pois nela chegam o código de autorização e o `state`.
 
 ## 3. Login, cadastro e vinculação
 

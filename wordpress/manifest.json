@@ -1,7 +1,7 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "9fc7235a465d898cdcc39af032abe231cc3c601650bf37defdda27744cfdf9b6",
+    "sha256": "b9d264b8ca8334802d10385ea2e64982b1cc84e6f51bb748f93a948c06a122b7",
     "files": [
       {
         "path": "plugins/guia-sc/assets/address.js",
@@ -40,8 +40,8 @@
       },
       {
         "path": "plugins/guia-sc/includes/accounts.php",
-        "sha256": "aa3125fb5ba4f0a8351e8c1c2454723a9942c7f8acf0b49f01fd5c16dfb9fb06",
-        "size": 22264
+        "sha256": "9293913ebc4255361dc1689b40a14ad756975ba353885484926970ce53410b87",
+        "size": 22036
       },
       {
         "path": "plugins/guia-sc/includes/address.php",
@@ -65,13 +65,13 @@
       },
       {
         "path": "plugins/guia-sc/includes/gmail.php",
-        "sha256": "7f68999fbd7419a2d1b8eb3779488c7229380fec0f403d247ecf903a3798c991",
-        "size": 12745
+        "sha256": "aeb2719d7586075ae424a80f200fc9cb4e594df2daebd4164b9ccf9599a43ea9",
+        "size": 12715
       },
       {
         "path": "plugins/guia-sc/includes/google-oauth.php",
-        "sha256": "1fe643fc3b6021906a2f939d999da398c3df53a2cf1ff404ce2ecaa5c6047661",
-        "size": 5343
+        "sha256": "2b178e6e7db337dbc88e66ce183cb0e9f8f9f742315d91af43d2b9d781e788e9",
+        "size": 6150
       },
       {
         "path": "plugins/guia-sc/includes/hours.php",
