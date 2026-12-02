@@ -196,7 +196,7 @@ function gsc_location_form(int $id): void {
         <legend>Localização</legend>
         <input type="hidden" name="address_mode" value="auto">
         <p class="gsc-help">Informe o CEP para buscar a rua e o bairro. Se você atende on-line ou no endereço do cliente, pode deixar o endereço em branco.</p>
-        <div class="gsc-form-grid">
+        <div class="gsc-form-grid gsc-cep-grid">
             <label>CEP (opcional) <input name="address_cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"
                 aria-describedby="<?php echo esc_attr($status_id); ?>" value="<?php echo esc_attr($parts['cep'] ?? ''); ?>"></label>
             <div class="gsc-cep-action"><button class="gsc-button gsc-button--outline" type="button" data-gsc-cep-retry hidden>Buscar CEP</button></div>

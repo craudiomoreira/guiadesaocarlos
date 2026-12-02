@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.3
+Version: 1.0.4
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -376,6 +376,9 @@ ul.page-numbers { display: flex; flex-wrap: wrap; gap: .8rem; padding-inline-sta
     .gsc-category .gsc-glyph { width: 34px; height: 34px; font-size: 1.24rem; border-radius: 9px; }
     .gsc-category small { font-size: .85rem; }
     .gsc-card-grid, .gsc-steps, .gsc-form-grid, .gsc-profile { grid-template-columns: 1fr; gap: 12px; }
+    .gsc-cep-grid { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+    .gsc-form .gsc-cep-grid input[name="address_cep"] { padding-inline: .45rem; }
+    .gsc-cep-action .gsc-button { padding-inline: .6rem; white-space: nowrap; }
     .gsc-event-empty { grid-template-columns: auto minmax(0, 1fr); }
     .gsc-event-empty .gsc-button { grid-column: 1 / -1; justify-self: start; }
     .gsc-steps li { min-height: 82px; }
@@ -387,6 +390,8 @@ ul.page-numbers { display: flex; flex-wrap: wrap; gap: .8rem; padding-inline-sta
 @media (max-width: 350px) {
     .gsc-shortcut { align-items: flex-start; flex-direction: column; }
     .gsc-search select { font-size: .9rem; }
+    .gsc-fields[data-gsc-address] { padding-inline: .375rem; }
+    .gsc-cep-action .gsc-button { padding-inline: .45rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
     .gsc-button, .gsc-category, .gsc-shortcut { transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease; }
