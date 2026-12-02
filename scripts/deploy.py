@@ -16,7 +16,7 @@ from release import COMPONENTS, MANIFEST, OUTPUT, ROOT, WP_CONTENT, sha
 
 ORIGIN = "https://guiadesaocarlos.com.br"
 SERVER = "guiadesaocarlos-com-br-elementor"
-PLUGINS = ("guia-sc/guia-sc.php", "guia-sc-agenda/guia-sc-agenda.php")
+PLUGINS = ("guia-sc/guia-sc.php", "guia-sc-agenda/guia-sc-agenda.php", "guia-sc-premium/guia-sc-premium.php")
 OPTIONS = {
     "timezone_string": "America/Sao_Paulo", "permalink_structure": "/%postname%/", "WPLANG": "pt_BR",
     "blogname": "Guia de São Carlos", "blogdescription": "Comércio, serviços e agenda em São Carlos, SP",

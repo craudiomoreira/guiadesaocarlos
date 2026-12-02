@@ -91,9 +91,45 @@
       }
     ]
   },
+  "plugins/guia-sc-premium": {
+    "package": "plugins-guia-sc-premium.zip",
+    "sha256": "e9f1e91c36940997f31667b77ff082687c9b7c876d6f7cb5b99f532bc1e4140e",
+    "files": [
+      {
+        "path": "plugins/guia-sc-premium/admin.php",
+        "sha256": "b535b3fcb151177fdc0dfc00a4928acf9cedadaf9fd0e95152da838114788a14",
+        "size": 10231
+      },
+      {
+        "path": "plugins/guia-sc-premium/assets/admin.css",
+        "sha256": "c1729f92759dea801a60b467bced15767f9f94591a39cfe49fda5442f0768fc5",
+        "size": 1352
+      },
+      {
+        "path": "plugins/guia-sc-premium/assets/admin.js",
+        "sha256": "26391fadbb443b2ae5b4e7b50dcd1d16320995622dac2ed3eb8ac05087c9ee1e",
+        "size": 4089
+      },
+      {
+        "path": "plugins/guia-sc-premium/assets/premium.css",
+        "sha256": "95034ad7b8e14a03f2d9dec2a306213854fbd06783d6b7682736ca91c5bdf644",
+        "size": 2988
+      },
+      {
+        "path": "plugins/guia-sc-premium/assets/premium.js",
+        "sha256": "07fc7fd4e2f78a91b771ed84fb42f95afb02670aa6e486c1d4115ba55db9840d",
+        "size": 4194
+      },
+      {
+        "path": "plugins/guia-sc-premium/guia-sc-premium.php",
+        "sha256": "246129e8eaea2f61d099da6b55b4a0cb3f7af69cf45ec289481bd486bcb18c11",
+        "size": 7911
+      }
+    ]
+  },
   "themes/guia-sc": {
     "package": "themes-guia-sc.zip",
-    "sha256": "44137ed59d26da1f558a0f322def77623851c369faddd89999b8e7e80a166420",
+    "sha256": "182c4f396e50a52025f5ea3e70238d2e328269708f88bab30eb123abff368c25",
     "files": [
       {
         "path": "themes/guia-sc/404.php",
@@ -122,8 +158,8 @@
       },
       {
         "path": "themes/guia-sc/front-page.php",
-        "sha256": "a565efa1b1499b314d3d67eeaba0d5ba8b0e89c464ef1bf5a98fa2d1a7354d58",
-        "size": 8050
+        "sha256": "539720cbbeb50c583ebfaf89b9e24f51b2e6bc4dcca009c1e341f887fb33d214",
+        "size": 8103
       },
       {
         "path": "themes/guia-sc/functions.php",

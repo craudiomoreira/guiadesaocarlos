@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WP_CONTENT = ROOT / "wordpress/wp-content"
 OUTPUT = ROOT / ".local/release"
 MANIFEST = ROOT / "wordpress/manifest.json"
-COMPONENTS = ("plugins/guia-sc", "plugins/guia-sc-agenda", "themes/guia-sc")
+COMPONENTS = ("plugins/guia-sc", "plugins/guia-sc-agenda", "plugins/guia-sc-premium", "themes/guia-sc")
 EXTENSIONS = {".php", ".css", ".js", ".webp", ".jpg"}
 
 

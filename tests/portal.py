@@ -99,6 +99,51 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
     print("OK: aviso por sistema, instruções, dispensa persistente, rodapé e modo independente")
 
 
+def check_premium(browser):
+    ids = json.loads(re.search(r"^SLIDES:(.+)", wp("premium"), re.MULTILINE).group(1))
+    page = browser.new_page(viewport={"width": 320, "height": 900}, reduced_motion="reduce")
+    response = page.request.get(BASE + "/index.php?rest_route=/gsc-premium/v1/slides")
+    assert response.ok and "no-store" in response.headers["cache-control"]
+    assert len(response.json()["slides"]) == 2
+    page.goto(BASE + "/")
+    expect(page.get_by_role("heading", name=f"Primeiro {SUFFIX}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Agendado {SUFFIX}")).to_have_count(0)
+    expect(page.get_by_role("heading", name=f"Expirado {SUFFIX}")).to_have_count(0)
+    expect(page.get_by_role("button", name="Iniciar rotação")).to_be_visible()
+    page.get_by_role("button", name="Próximo destaque").click()
+    expect(page.get_by_role("heading", name=f"Segundo {SUFFIX}")).to_be_visible()
+    ensure_fits(page)
+    page.close()
+
+    admin = browser.new_page(viewport={"width": 1280, "height": 900})
+    admin_login(admin, "administrator")
+    admin.goto(BASE + f"/wp-admin/post.php?post={ids['Agendado']}&action=edit")
+    admin.locator('input[name="gsc_premium[start]"]').fill("2026-12-02")
+    for months, date in (("1 mês", "2027-01-01"), ("2 meses", "2027-02-01"), ("3 meses", "2027-03-01")):
+        admin.get_by_role("button", name=months, exact=True).click()
+        expect(admin.locator('input[name="gsc_premium[last_day]"]')).to_have_value(date)
+
+    admin.goto(BASE + "/wp-admin/edit.php?post_type=gsc_premium_slide&page=gsc-premium-order")
+    order = admin.locator(".gsc-premium-order")
+    first = order.locator("li").filter(has_text=f"Primeiro {SUFFIX}")
+    second = order.locator("li").filter(has_text=f"Segundo {SUFFIX}")
+    handle = second.locator("[data-gsc-drag]").bounding_box()
+    target = first.bounding_box()
+    assert handle and target
+    admin.mouse.move(handle["x"] + handle["width"] / 2, handle["y"] + handle["height"] / 2)
+    admin.mouse.down()
+    admin.mouse.move(target["x"] + 25, target["y"] + 5, steps=8)
+    admin.mouse.up()
+    expect(order.locator("li").first).to_contain_text(f"Segundo {SUFFIX}")
+    admin.get_by_role("button", name="Salvar ordem").click()
+    expect(admin.get_by_text("Ordem salva.")).to_be_visible()
+    expect(order.locator("li").first).to_contain_text(f"Segundo {SUFFIX}")
+    admin.goto(BASE + "/")
+    expect(admin.get_by_role("heading", name=f"Segundo {SUFFIX}")).to_be_visible()
+    admin.close()
+    print("OK: agendamento Premium, navegação no celular, atalhos de duração e reordenação persistida")
+
+
 def main(browser):
     for width in (320, 390, 430, 1440):
         page = browser.new_page(viewport={"width": width, "height": 920})
@@ -321,5 +366,6 @@ if __name__ == "__main__":
             browser = playwright.chromium.launch(**config)
             check_mobile_shortcut(browser, playwright.devices, BASE + "/", BASE + "/explorar/", BASE + "/entrar/")
             main(browser)
+            check_premium(browser)
     finally:
         wp("cleanup")

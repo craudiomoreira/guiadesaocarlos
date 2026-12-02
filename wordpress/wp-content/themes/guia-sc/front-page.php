@@ -27,6 +27,8 @@
         <?php endforeach; ?>
     </nav>
 
+    <?php do_action('gsc_home_after_shortcuts'); ?>
+
     <section class="gsc-intro gsc-home-section" aria-labelledby="gsc-intro-title">
         <div class="gsc-intro__copy">
             <p class="gsc-kicker">Feito para São Carlos</p>

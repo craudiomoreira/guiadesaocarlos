@@ -1,0 +1,16 @@
+.gsc-premium-edit { display: grid; gap: 12px; max-width: 760px; margin-top: 12px; }
+.gsc-premium-edit label { display: grid; gap: 4px; font-weight: 600; }
+.gsc-premium-edit input, .gsc-premium-edit textarea, .gsc-premium-edit select { max-width: 100%; }
+.gsc-premium-edit input[type="number"] { width: 100px; }
+.gsc-premium-edit__dates { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.gsc-premium-edit__dates > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.gsc-premium-edit p { margin: 0; }
+.gsc-premium-edit__logo img { display: block; width: 72px; height: 72px; object-fit: cover; margin-top: 8px; border-radius: 6px; }
+.gsc-premium-order { max-width: 680px; margin-left: 24px; }
+.gsc-premium-order li { padding: 12px; border: 1px solid #c3c4c7; background: #fff; border-radius: 4px; }
+.gsc-premium-order li > div:first-of-type { display: inline-grid; margin: 0 8px; vertical-align: middle; }
+.gsc-premium-order li > div:first-of-type span { color: #50575e; font-size: 12px; }
+.gsc-premium-order__handle { min-width: 24px; min-height: 30px; line-height: 30px; cursor: grab; touch-action: none; user-select: none; }
+.gsc-premium-order li.is-dragging { outline: 2px solid #2271b1; }
+.gsc-premium-order li.is-dragging .gsc-premium-order__handle { cursor: grabbing; }
+.gsc-premium-order__buttons { display: inline-flex; gap: 3px; }

@@ -9,6 +9,12 @@
 - A seção Localização começa pelo CEP. Quem atende on-line ou no local do cliente pode deixar os campos de endereço em branco e informar a região atendida. O ViaCEP recebe somente o CEP consultado e preenche rua e bairro quando há dados. Cidade e UF são São Carlos, SP. Informe o número (ou s/n) e, se quiser, o complemento. Para CEP genérico ou consulta indisponível, complete os campos manualmente. A consulta descarta indicações de faixa de numeração do ViaCEP, que não são complementos do imóvel.
 - A lista inicial da busca e do formulário reúne nomes de localidades da base municipal 3548906 do CNEFE 2022 e dos mapas de loteamentos da Prefeitura. As sugestões excluem entradas genéricas e nomes avulsos de vias, fazendas e equipamentos. Um bairro informado pelo ViaCEP pode ser incluído no diretório ao salvar o anúncio. Para um nome digitado fora das fontes, confira a localização antes de salvar no painel administrativo.
   [IBGE – CNEFE](https://www.ibge.gov.br/estatisticas/sociais/populacao/38734-cadastro-nacional-de-enderecos-para-finsestatisticos.html) · [Prefeitura – mapas de loteamentos](https://www.saocarlos.sp.gov.br/index.php/habitacao-morar/154835-mapas-loteamentos-cidade-distritos.html) · [ViaCEP](https://viacep.com.br/)
+
+## Destaques Premium na página inicial
+
+- Em **Destaques Premium → Novo banner**, selecione um negócio publicado e preencha título, convite, datas e foto. Escolha **1 mês**, **2 meses** ou **3 meses** para preencher o último dia a partir da data inicial. Você também pode informar as datas diretamente.
+- Publique o banner para ativar o agendamento. A exibição encerra à meia-noite após o último dia, no horário de São Carlos. Para interromper antes, volte o banner para rascunho.
+- Em **Destaques Premium → Ordenar banners**, arraste pelas alças ou use as setas e clique em **Salvar ordem**. A página inicial mostra apenas os banners no período marcado. Os períodos da vitrine são programados no painel.
 - A geocodificação do Nominatim é operada pela equipe após o consentimento explícito de endereço e mapa. Informe o e-mail público no painel e habilite essa integração. Confirme a posição antes de publicar e corrija latitude e longitude quando necessário. Para volume acima da política do serviço público, provisionar um provedor autorizado antes de automatizar.
 
 ## Agenda e fim de semana

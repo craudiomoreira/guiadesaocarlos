@@ -216,16 +216,76 @@ if ($mode === 'feed') {
     return;
 }
 
+if ($mode === 'premium') {
+    $admin = $account('administrator');
+    $business = wp_insert_post(['post_type' => GSC_BUSINESS, 'post_title' => 'Negócio Premium ' . $suffix,
+        'post_status' => 'draft', 'post_author' => $admin->ID], true);
+    gsc_test_check(!is_wp_error($business), 'Negócio Premium de teste criado');
+    $category = get_term_by('slug', 'gastronomia', GSC_CATEGORY);
+    wp_set_object_terms($business, [$category->term_id], GSC_CATEGORY);
+    wp_update_post(['ID' => $business, 'post_status' => 'publish']);
+    gsc_test_check((bool) gsc_premium_business($business), 'Negócio Premium publicado com categoria');
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    require_once ABSPATH . 'wp-admin/includes/media.php';
+    require_once ABSPATH . 'wp-admin/includes/image.php';
+    $filename = 'premium-' . $suffix . '.webp';
+    $temporary = wp_tempnam($filename);
+    copy(get_theme_file_path('assets/images/praca-xv.webp'), $temporary);
+    $image = media_handle_sideload(['name' => $filename, 'tmp_name' => $temporary], $business, 'Foto Premium ' . $suffix);
+    gsc_test_check(!is_wp_error($image), 'Imagem Premium de teste cadastrada');
+    $today = new DateTimeImmutable('today', gsc_premium_zone());
+    $windows = [
+        'Primeiro' => [0, 1], 'Segundo' => [-1, 0], 'Agendado' => [1, 2], 'Expirado' => [-2, -1],
+    ];
+    $ids = [];
+    foreach ($windows as $name => [$start, $end]) {
+        $title = $name . ' ' . $suffix;
+        $id = wp_insert_post(['post_type' => GSC_PREMIUM_SLIDE, 'post_status' => 'publish', 'post_title' => $title], true);
+        gsc_test_check(!is_wp_error($id), 'Banner criado para ' . $name);
+        update_post_meta($id, '_thumbnail_id', $image);
+        update_post_meta($id, '_gsc_premium_campaign', [
+            'business' => $business, 'headline' => $title, 'invitation' => 'Convite de teste.', 'cta' => 'Conhecer o negócio',
+            'start' => $today->modify("$start days")->format('Y-m-d'), 'last_day' => $today->modify("$end days")->format('Y-m-d'),
+        ]);
+        $ids[$name] = $id;
+    }
+    $before = gsc_premium_public_slides($today->getTimestamp() - 1);
+    $now = gsc_premium_public_slides($today->getTimestamp());
+    $tomorrow = gsc_premium_public_slides($today->modify('+1 day')->getTimestamp());
+    gsc_test_check(count($before['slides']) === 2 && count($now['slides']) === 2
+        && !str_contains(implode($now['slides']), 'Expirado ' . $suffix)
+        && !str_contains(implode($now['slides']), 'Agendado ' . $suffix)
+        && str_contains(implode($tomorrow['slides']), 'Agendado ' . $suffix)
+        && !str_contains(implode($tomorrow['slides']), 'Segundo ' . $suffix), 'Janelas entram e saem à meia-noite de São Carlos ('
+        . count($before['slides']) . ', ' . count($now['slides']) . ', ' . count($tomorrow['slides']) . ')');
+    WP_CLI::log('SLIDES:' . wp_json_encode($ids));
+    return;
+}
+
 if ($mode === 'cleanup') {
     global $wpdb;
-    foreach ([GSC_EVENT, GSC_BUSINESS] as $type) {
-        $posts = get_posts(['post_type' => $type, 'post_status' => 'any', 's' => $suffix, 'numberposts' => -1]);
+    $types = [GSC_EVENT, GSC_BUSINESS];
+    if (defined('GSC_PREMIUM_SLIDE')) {
+        $types[] = GSC_PREMIUM_SLIDE;
+    }
+    $types[] = 'attachment';
+    $removed = [];
+    foreach ($types as $type) {
+        $status = $type === 'attachment' ? 'inherit' : 'any';
+        $posts = get_posts(['post_type' => $type, 'post_status' => $status, 's' => $suffix, 'numberposts' => -1]);
         foreach ($posts as $post) {
             if (str_contains($post->post_title, $suffix)) {
-                $wpdb->delete(gsc_payments_table(), ['listing_id' => $post->ID]);
+                if ($type === GSC_BUSINESS) {
+                    $wpdb->delete(gsc_payments_table(), ['listing_id' => $post->ID]);
+                }
                 wp_delete_post($post->ID, true);
+                $removed[] = $post->ID;
             }
         }
+    }
+    $order = get_option('gsc_premium_order', false);
+    if (is_array($order)) {
+        update_option('gsc_premium_order', array_values(array_diff($order, $removed)), false);
     }
     require_once ABSPATH . 'wp-admin/includes/user.php';
     foreach (['administrator', GSC_MODERATOR, GSC_ADVERTISER] as $role) {

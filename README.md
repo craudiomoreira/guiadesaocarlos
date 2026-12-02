@@ -9,6 +9,7 @@ Portal WordPress para encontrar negócios, profissionais e eventos em São Carlo
 | wordpress/wp-content/themes/guia-sc | Home, navegação, interface responsiva, páginas internas e dados estruturados |
 | wordpress/wp-content/plugins/guia-sc | Diretório, perfis, contas, papéis, moderação, localização, planos, pagamento, mensagens e métricas |
 | wordpress/wp-content/plugins/guia-sc-agenda | Agenda, fontes editoriais, curadoria do fim de semana e textos de divulgação |
+| wordpress/wp-content/plugins/guia-sc-premium | Banners da página inicial com ordenação e período de exibição |
 | wordpress/manifest.json | Inventário SHA-256 dos arquivos publicados |
 | tests | Validação em WordPress local com cenários de interface, permissões e pagamentos simulados |
 
