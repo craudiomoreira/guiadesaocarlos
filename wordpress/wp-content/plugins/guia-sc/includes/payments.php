@@ -133,17 +133,20 @@ function gsc_payment_record(int $listing, int $user, string $method, string $mim
     return $order ?? new WP_Error('persist', 'Não foi possível registrar a solicitação.');
 }
 
-add_filter('posts_orderby', static function (string $orderby, WP_Query $query): string {
+function gsc_paid_premium_exists_sql(int $now): string {
     global $wpdb;
+    return $wpdb->prepare(
+        "EXISTS (SELECT 1 FROM %i premium WHERE premium.listing_id = %i.ID
+         AND premium.owner_id = %i.post_author AND premium.status = 'paid' AND premium.sandbox = 0 AND premium.benefit_until > %d)",
+        gsc_payments_table(), $wpdb->posts, $wpdb->posts, $now
+    );
+}
+
+add_filter('posts_orderby', static function (string $orderby, WP_Query $query): string {
     if (!$query->get('gsc_premium_first')) {
         return $orderby;
     }
-    $paid_first = $wpdb->prepare(
-        "(EXISTS (SELECT 1 FROM %i premium WHERE premium.listing_id = %i.ID
-         AND premium.owner_id = %i.post_author AND premium.status = 'paid' AND premium.sandbox = 0 AND premium.benefit_until > %d)) DESC",
-        gsc_payments_table(), $wpdb->posts, $wpdb->posts, time()
-    );
-    return $paid_first . ($orderby ? ', ' . $orderby : '');
+    return '(' . gsc_paid_premium_exists_sql(time()) . ') DESC' . ($orderby ? ', ' . $orderby : '');
 }, 10, 2);
 
 function gsc_mp_request(string $path, ?array $payload = null): array|WP_Error {

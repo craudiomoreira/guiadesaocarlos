@@ -15,6 +15,11 @@
 - Em **Destaques Premium → Novo banner**, selecione um negócio publicado e preencha título, convite, datas e foto. Escolha **1 mês**, **2 meses** ou **3 meses** para preencher o último dia a partir da data inicial. Você também pode informar as datas diretamente.
 - Publique o banner para ativar o agendamento. A exibição encerra à meia-noite após o último dia, no horário de São Carlos. Para interromper antes, volte o banner para rascunho.
 - Em **Destaques Premium → Ordenar banners**, arraste pelas alças ou use as setas e clique em **Salvar ordem**. A página inicial mostra apenas os banners no período marcado. Os períodos da vitrine são programados no painel.
+
+## Prioridade na busca
+
+- Em **Negócios → Editar negócio → Prioridade na busca**, administradores podem informar o último dia de validade do Básico ou do Premium. A regra vale na busca e nas listas por categoria e bairro.
+- Entre os perfis que atendem aos termos e filtros, aparecem primeiro os Premium vigentes, depois os Básicos vigentes e por fim os Free. O Premium concedido por pagamento confirmado também tem prioridade enquanto estiver vigente.
 - A geocodificação do Nominatim é operada pela equipe após o consentimento explícito de endereço e mapa. Informe o e-mail público no painel e habilite essa integração. Confirme a posição antes de publicar e corrija latitude e longitude quando necessário. Para volume acima da política do serviço público, provisionar um provedor autorizado antes de automatizar.
 
 ## Agenda e fim de semana

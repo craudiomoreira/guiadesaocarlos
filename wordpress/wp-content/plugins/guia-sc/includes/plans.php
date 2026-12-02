@@ -1,0 +1,92 @@
+<?php
+
+defined('ABSPATH') || exit;
+
+const GSC_SEARCH_PLAN_DATES = [
+    'basic' => '_gsc_search_basic_until',
+    'premium' => '_gsc_search_premium_until',
+];
+
+add_filter('posts_orderby', static function (string $orderby, WP_Query $query): string {
+    if (!$query->get('gsc_search_plan_priority')) {
+        return $orderby;
+    }
+    global $wpdb;
+    $now = time();
+    $paid_premium = gsc_paid_premium_exists_sql($now);
+    $manual_priority = $wpdb->prepare(
+        "COALESCE((SELECT MAX(CASE WHEN grant_date.meta_key = %s THEN 2 ELSE 1 END)
+          FROM %i grant_date WHERE grant_date.post_id = %i.ID
+          AND grant_date.meta_key IN (%s, %s) AND CAST(grant_date.meta_value AS UNSIGNED) > %d), 0)",
+        GSC_SEARCH_PLAN_DATES['premium'], $wpdb->postmeta, $wpdb->posts,
+        GSC_SEARCH_PLAN_DATES['basic'], GSC_SEARCH_PLAN_DATES['premium'], $now
+    );
+    return "(CASE WHEN {$paid_premium} THEN 2 ELSE {$manual_priority} END) DESC"
+        . ($orderby ? ", {$orderby}" : '') . ", {$wpdb->posts}.ID DESC";
+}, 10, 2);
+
+add_action('pre_get_posts', static function (WP_Query $query): void {
+    if (!is_admin() && $query->is_main_query() && $query->is_tax([GSC_CATEGORY, GSC_DISTRICT])) {
+        $query->set('gsc_search_plan_priority', true);
+    }
+});
+
+add_action('template_redirect', static function (): void {
+    if (is_page('explorar') || is_tax([GSC_CATEGORY, GSC_DISTRICT])) {
+        nocache_headers();
+    }
+});
+
+add_action('add_meta_boxes_' . GSC_BUSINESS, static function (): void {
+    if (current_user_can('manage_options')) {
+        add_meta_box('gsc-search-plan', 'Prioridade na busca', 'gsc_search_plan_fields', GSC_BUSINESS, 'side');
+    }
+});
+
+function gsc_search_plan_fields(WP_Post $post): void {
+    wp_nonce_field('gsc_search_plan_' . $post->ID, 'gsc_search_plan_nonce');
+    ?>
+    <p>Premium aparece antes de Básico e Free na busca. Informe o último dia de validade da prioridade.</p>
+    <?php foreach (['basic' => 'Básico', 'premium' => 'Premium'] as $key => $label) :
+        $until = (int) get_post_meta($post->ID, GSC_SEARCH_PLAN_DATES[$key], true);
+        ?>
+        <p><label><?php echo esc_html($label); ?> até
+            <input type="date" name="gsc_search_plan[<?php echo esc_attr($key); ?>]"
+                value="<?php echo esc_attr($until > 0 ? wp_date('Y-m-d', $until - 1) : ''); ?>">
+        </label></p>
+    <?php endforeach; ?>
+    <p>Pagamentos Premium confirmados também concedem prioridade durante a validade do benefício.</p>
+    <?php
+}
+
+add_action('save_post_' . GSC_BUSINESS, static function (int $id): void {
+    if (!current_user_can('manage_options') || !current_user_can('edit_post', $id)
+        || wp_is_post_revision($id) || wp_is_post_autosave($id)
+        || !wp_verify_nonce(gsc_input($_POST, 'gsc_search_plan_nonce'), 'gsc_search_plan_' . $id)
+        || !is_array($_POST['gsc_search_plan'] ?? null)) {
+        return;
+    }
+    $dates = [];
+    foreach (GSC_SEARCH_PLAN_DATES as $key => $meta) {
+        if (!array_key_exists($key, $_POST['gsc_search_plan'])) {
+            continue;
+        }
+        $input = gsc_input($_POST['gsc_search_plan'], $key);
+        if ($input === '') {
+            $dates[$meta] = 0;
+            continue;
+        }
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $input) ? DateTimeImmutable::createFromFormat('!Y-m-d', $input, wp_timezone()) : false;
+        if (!$date || $date->format('Y-m-d') !== $input) {
+            return;
+        }
+        $dates[$meta] = $date->modify('+1 day')->getTimestamp();
+    }
+    foreach ($dates as $meta => $until) {
+        if ($until > 0) {
+            update_post_meta($id, $meta, $until);
+        } else {
+            delete_post_meta($id, $meta);
+        }
+    }
+});

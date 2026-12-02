@@ -132,7 +132,7 @@ function gsc_search_posts(array $filters, int $page = 1): WP_Query {
     return new WP_Query([
         'post_type' => GSC_BUSINESS, 'post_status' => 'publish', 'posts_per_page' => 12, 'has_password' => false,
         'paged' => $page, 's' => $filters['text'], 'tax_query' => gsc_filter_tax_query($filters),
-        'gsc_category_search' => true, 'gsc_premium_first' => true,
+        'gsc_category_search' => true, 'gsc_search_plan_priority' => true,
     ]);
 }
 
@@ -310,7 +310,8 @@ add_shortcode('gsc_directory', static function (): string {
         <div class="gsc-empty"><h2>Nenhum negócio encontrado</h2><p>Experimente outro nome ou retire um filtro. Se você atende em São Carlos, seu negócio pode fazer parte do guia.</p><a class="gsc-button" href="<?php echo esc_url(gsc_route('cadastro')); ?>">Cadastrar meu negócio</a></div>
         <?php
     else :
-        ?><div class="gsc-card-grid"><?php
+        ?><p class="gsc-help">Entre os negócios encontrados, a ordem de prioridade é Premium, Básico e Free.</p>
+        <div class="gsc-card-grid"><?php
         foreach ($results->posts as $item) {
             gsc_business_card($item->ID);
         }

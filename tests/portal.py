@@ -118,6 +118,18 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
     print("OK: pop-up na primeira visita, instruções, confirmação simulada, dispensa e modo independente")
 
 
+def check_search_plans(browser):
+    fixtures = json.loads(re.search(r"^SEARCH_PLANS:(.+)", wp("search-plans"), re.MULTILINE).group(1))
+    page = browser.new_page(viewport={"width": 390, "height": 900})
+    response = page.goto(BASE + f"/explorar/?busca={fixtures['keyword']}&categoria=casa-e-servicos")
+    assert response.ok and "no-cache" in response.headers["cache-control"]
+    expect(page.locator(".gsc-listing h3")).to_have_text(fixtures["titles"])
+    expect(page.get_by_text("ordem de prioridade é Premium, Básico e Free")).to_be_visible()
+    ensure_fits(page)
+    page.close()
+    print("OK: prioridade na busca entre perfis compatíveis e planos vigentes")
+
+
 def check_premium(browser):
     ids = json.loads(re.search(r"^SLIDES:(.+)", wp("premium"), re.MULTILINE).group(1))
     page = browser.new_page(viewport={"width": 320, "height": 900}, reduced_motion="reduce")
@@ -413,5 +425,6 @@ if __name__ == "__main__":
             check_mobile_shortcut(browser, playwright.devices, BASE + "/", BASE + "/explorar/", BASE + "/entrar/")
             main(browser)
             check_premium(browser)
+            check_search_plans(browser)
     finally:
         wp("cleanup")

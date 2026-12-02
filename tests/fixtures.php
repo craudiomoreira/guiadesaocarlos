@@ -231,6 +231,52 @@ if ($mode === 'public-listing-address') {
     return;
 }
 
+if ($mode === 'search-plans') {
+    global $wpdb;
+    $admin = $account('administrator');
+    $category = (int) get_term_by('slug', 'casa-e-servicos', GSC_CATEGORY)->term_id;
+    $other_category = (int) get_term_by('slug', 'gastronomia', GSC_CATEGORY)->term_id;
+    $keyword = 'busca-' . $suffix;
+    $today = wp_date('Y-m-d');
+    $ids = [];
+    foreach (['premium-destaque', 'premium-pago', 'basico', 'free', 'vencido', 'sandbox', 'categoria-diferente'] as $offset => $name) {
+        $created = time() - (7 - $offset) * DAY_IN_SECONDS;
+        $id = wp_insert_post([
+            'post_type' => GSC_BUSINESS, 'post_status' => 'draft', 'post_author' => $admin->ID,
+            'post_title' => $name . ' ' . $suffix, 'post_content' => $keyword,
+            'post_date' => wp_date('Y-m-d H:i:s', $created), 'post_date_gmt' => gmdate('Y-m-d H:i:s', $created),
+        ], true);
+        gsc_test_check(!is_wp_error($id), 'Perfil criado para validar a busca');
+        wp_set_object_terms($id, [$name === 'categoria-diferente' ? $other_category : $category], GSC_CATEGORY);
+        wp_update_post(['ID' => $id, 'post_status' => 'publish']);
+        $ids[$name] = $id;
+    }
+    wp_set_current_user($admin->ID);
+    foreach (['premium-destaque' => 'premium', 'basico' => 'basic', 'categoria-diferente' => 'premium'] as $name => $plan) {
+        $id = $ids[$name];
+        $_POST = ['gsc_search_plan_nonce' => wp_create_nonce('gsc_search_plan_' . $id), 'gsc_search_plan' => [$plan => $today]];
+        do_action('save_post_' . GSC_BUSINESS, $id);
+        gsc_test_check((int) get_post_meta($id, GSC_SEARCH_PLAN_DATES[$plan], true) > time(), 'Data do plano salva pelo administrador');
+    }
+    $_POST = [];
+    update_post_meta($ids['vencido'], GSC_SEARCH_PLAN_DATES['premium'], time() - 1);
+    foreach (['premium-pago' => 0, 'sandbox' => 1] as $name => $sandbox) {
+        $insert = $wpdb->insert(gsc_payments_table(), [
+            'reference' => wp_generate_uuid4(), 'listing_id' => $ids[$name], 'owner_id' => $admin->ID,
+            'method' => 'pix', 'status' => 'paid', 'amount_cents' => 6990, 'duration_days' => 30,
+            'created_at' => time(), 'payable_until' => time(), 'paid_at' => time(), 'benefit_until' => time() + DAY_IN_SECONDS,
+            'sandbox' => $sandbox,
+        ]);
+        gsc_test_check($insert === 1, 'Pagamento local preparado para verificar a origem da prioridade');
+    }
+    wp_set_current_user(0);
+    $expected = ['premium-pago', 'premium-destaque', 'basico', 'sandbox', 'vencido', 'free'];
+    $results = gsc_search_posts(['text' => $keyword, 'category' => 'casa-e-servicos', 'district' => ''], 1);
+    gsc_test_check(wp_list_pluck($results->posts, 'ID') === array_map(static fn ($name) => $ids[$name], $expected), 'Premium, Básico e Free ordenados dentro dos filtros');
+    WP_CLI::log('SEARCH_PLANS:' . wp_json_encode(['keyword' => $keyword, 'titles' => array_map(static fn ($name) => $name . ' ' . $suffix, $expected)]));
+    return;
+}
+
 if ($mode === 'premium') {
     $admin = $account('administrator');
     $business = wp_insert_post(['post_type' => GSC_BUSINESS, 'post_title' => 'Negócio Premium ' . $suffix,
