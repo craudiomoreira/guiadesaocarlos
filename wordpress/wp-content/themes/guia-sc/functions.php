@@ -14,7 +14,13 @@ add_action('after_setup_theme', static function (): void {
 
 add_action('wp_enqueue_scripts', static function (): void {
     $theme = wp_get_theme();
-    wp_enqueue_style('guia-sc', get_stylesheet_uri(), [], $theme->get('Version'));
+    wp_enqueue_style(
+        'guia-sc-fonts',
+        'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400..700&display=swap',
+        [],
+        null
+    );
+    wp_enqueue_style('guia-sc', get_stylesheet_uri(), ['guia-sc-fonts'], $theme->get('Version'));
     wp_enqueue_script('guia-sc', get_theme_file_uri('assets/site.js'), [], $theme->get('Version'), true);
 });
 
