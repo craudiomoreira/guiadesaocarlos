@@ -17,6 +17,8 @@ Após a ativação, o script pede a renovação das regras e a limpeza do cache 
 
 O script tenta reativar o tema anterior, desativar os plugins próprios, restaurar as opções afetadas, voltar novas páginas da release para rascunho e renovar regras e cache se a validação falhar. Os componentes instalados e os dados são preservados para diagnóstico. Confira o registro local para saber se a reversão terminou.
 
+Após identificar e corrigir a causa da falha, use python scripts/deploy.py --apply --resume se os três componentes estiverem instalados e inativos. A retomada confere novamente os hashes e exige que o tema e as opções anteriores correspondam ao recibo.
+
 Para uma reversão manual, confirme a revisão a desfazer, reative o tema e as opções registradas no recibo e confira as rotas. Revise se houve novos cadastros ou conteúdo após o deploy. Restauração integral de banco exige uma janela própria e autorização para substituir dados. Use o snapshot da hospedagem ou abra o backup DPAPI com a mesma conta Windows, em local protegido, para importar com o mecanismo oficial do host. Teste o backup primeiro em uma instância isolada. Limpe o cache da aplicação, invalide o cache da CDN se houver e verifique o domínio novamente.
 
 ## Atualizações

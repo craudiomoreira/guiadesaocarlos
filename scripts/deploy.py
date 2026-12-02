@@ -120,10 +120,17 @@ def stock_items(pages, posts):
                 yield kind, record
 
 
+def post_id(record):
+    value = record.get("ID", record.get("id"))
+    if isinstance(value, bool) or not str(value).isdigit() or int(value) < 1:
+        raise RuntimeError("O conector não identificou um conteúdo por ID.")
+    return int(value)
+
+
 def post_status(endpoint, kind, record, status):
     result = endpoint("/posts", method="POST", payload={
-        "type": kind, "id": record["id"], "name": record["name"], "status": status,
-        "title": record["title"], "content": record["content"], "menu_order": record["menu_order"],
+        "type": kind, "id": post_id(record), "name": record["name"], "status": status,
+        "title": record["title"], "content": record["content"], "menu_order": record.get("menu_order", 0),
     })
     if result.get("saved") is not True:
         raise RuntimeError("Estado do conteúdo não confirmado.")
@@ -219,7 +226,11 @@ def smoke(release):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Efetua backup, instalação, verificação e ativação.")
+    parser.add_argument("--resume", action="store_true", help="Retoma uma implantação revertida e reutiliza os arquivos conferidos.")
+    parser.add_argument("--first-attempt-page-ids", type=int, nargs="+", default=[], help="IDs observados de páginas criadas pela tentativa inicial, se o recibo anterior não registrou os IDs de origem.")
     args = parser.parse_args()
+    if (args.resume and not args.apply) or (args.first_attempt_page_ids and not args.resume):
+        parser.error("A retomada requer --apply; IDs anteriores só são aceitos com --resume.")
     authorization = auth_from_profile()
     api = lambda route, **kwargs: connector(authorization, route, **kwargs)
     info = api("/info")
@@ -240,7 +251,9 @@ def main():
     print(f"Páginas existentes: {len(original_pages)}. Componentes próprios instalados: {len(present) + int(existing_theme)}.", flush=True)
     if not args.apply:
         return
-    if present or existing_theme or len(original_pages) >= 200:
+    if len(original_pages) >= 200:
+        raise RuntimeError("O inventário de páginas precisa caber em uma consulta para a primeira publicação.")
+    if not args.resume and (present or existing_theme):
         raise RuntimeError("Este fluxo é para a primeira implantação. Revise os componentes e dados já existentes.")
     if git("status", "--porcelain"):
         raise RuntimeError("A cópia de trabalho precisa coincidir com a revisão registrada.")
@@ -250,7 +263,35 @@ def main():
     stock = list(stock_items(original_pages, original_posts))
     expected = {key: value for key, value in OPTIONS.items() if options[key] != value}
     receipt = ROOT / ".local/deploy.json"
-    report = {"commit": revision, "previous_theme": theme, "previous_options": options, "status": "preparing"}
+    original_page_ids = {post_id(p) for p in original_pages}
+    resumed_pages = []
+    if args.resume:
+        previous = json.loads(receipt.read_text(encoding="utf-8"))
+        verify_existing = (
+            present == set(PLUGINS) and existing_theme and theme != "guia-sc"
+            and all(not p["active"] for p in plugins if p["plugin"] in PLUGINS)
+            and previous.get("status") in ("rollback_done", "rollback_incomplete")
+            and previous.get("previous_theme") == theme and previous.get("previous_options") == options
+        )
+        if not verify_existing:
+            raise RuntimeError("A configuração ativa precisa coincidir com o estado anterior à tentativa.")
+        if "original_page_ids" in previous:
+            original_page_ids = set(previous["original_page_ids"])
+        elif args.first_attempt_page_ids:
+            created = set(args.first_attempt_page_ids)
+            candidates = [p for p in original_pages if post_id(p) in created]
+            if len(candidates) != len(created) or {p["name"] for p in candidates} != PAGES:
+                raise RuntimeError("Os IDs dados não correspondem às páginas iniciais da release.")
+            original_page_ids -= created
+        else:
+            raise RuntimeError("O recibo anterior não tem os IDs de origem. Confira as páginas antes de retomar.")
+        resumed_pages = [p for p in original_pages if post_id(p) not in original_page_ids and p["name"] in PAGES]
+        previous_path = receipt.with_name(datetime.now(UTC).strftime("deploy-anterior-%Y%m%d-%H%M%S.json"))
+        previous_path.write_bytes(receipt.read_bytes())
+    report = {
+        "commit": revision, "previous_theme": theme, "previous_options": options,
+        "original_page_ids": sorted(original_page_ids), "status": "preparing",
+    }
 
     def persist():
         receipt.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -262,12 +303,13 @@ def main():
     print("Backup do banco confirmado e guardado com criptografia do usuário Windows.", flush=True)
 
     try:
-        for component, unit in release.items():
-            kind = component.split("/", 1)[0]
-            package = base64.b64encode((OUTPUT / unit["package"]).read_bytes()).decode("ascii")
-            response = api(f"/{kind}/install", method="POST", payload={"zip_b64": package})
-            if response.get("installed") is not True:
-                raise RuntimeError(f"O Connector não confirmou a instalação de {component}.")
+        if not args.resume:
+            for component, unit in release.items():
+                kind = component.split("/", 1)[0]
+                package = base64.b64encode((OUTPUT / unit["package"]).read_bytes()).decode("ascii")
+                response = api(f"/{kind}/install", method="POST", payload={"zip_b64": package})
+                if response.get("installed") is not True:
+                    raise RuntimeError(f"O Connector não confirmou a instalação de {component}.")
         confirmed = 0
         for unit in release.values():
             for entry in unit["files"]:
@@ -286,6 +328,9 @@ def main():
                 raise RuntimeError(f"Plugin não ativado: {plugin}.")
         if api("/themes/activate", method="POST", payload={"stylesheet": "guia-sc"}).get("active") != "guia-sc":
             raise RuntimeError("Ativação do tema não confirmada.")
+        for record in resumed_pages:
+            if record["status"] == "draft":
+                post_status(api, "page", record, "publish")
         for kind, record in stock:
             post_status(api, kind, record, "draft")
         report["stock_drafted"] = len(stock)
@@ -321,14 +366,10 @@ def main():
             except Exception:
                 failures.append("/posts")
         try:
-            original = {p["id"] for p in original_pages}
             current = api("/posts", query={"type": "page", "per_page": 200})
             for p in current:
-                if p["id"] not in original and p["name"] in PAGES:
-                    reverse("/posts", {
-                        "id": p["id"], "type": "page", "name": p["name"], "status": "draft",
-                        "title": p["title"], "content": p["content"], "menu_order": p["menu_order"],
-                    })
+                if post_id(p) not in original_page_ids and p["name"] in PAGES:
+                    post_status(api, "page", p, "draft")
         except Exception:
             failures.append("/posts")
         reverse("/maintenance", {"action": "all"})
