@@ -1,12 +1,12 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "a95b5f74bb446f74cac71366b84831599e4ac7cb8af115907abdeb1329ed7f5e",
+    "sha256": "f78544871e0fb6d9eb41ead4b0bd06117118a2f9436a864faccc013a7d14d466",
     "files": [
       {
         "path": "plugins/guia-sc/assets/address.js",
-        "sha256": "04a8c91a20a4535c4b7651078744efeb95d40ef223705d87b52f839c1ea7edb8",
-        "size": 5229
+        "sha256": "555266bd39c695af14b184210aedc82e4853a40fbd1f09821ed358209a683aab",
+        "size": 4237
       },
       {
         "path": "plugins/guia-sc/assets/map.js",
@@ -25,7 +25,7 @@
       },
       {
         "path": "plugins/guia-sc/guia-sc.php",
-        "sha256": "11f6cfa83211b19dfb7be045e31090995976283a1e2412574ed91c556c3bbfc8",
+        "sha256": "449a12852f3dd1fb34bb2373318c678efc29ab1dc2ebc74124ec126382c60dbf",
         "size": 601
       },
       {
@@ -35,8 +35,8 @@
       },
       {
         "path": "plugins/guia-sc/includes/address.php",
-        "sha256": "4a38755249a171d9a39b1591c1f68801ce0b70bba9c337bfe77aef0ad6de2d5d",
-        "size": 12109
+        "sha256": "ee94d831c6527cc68205f523d3709997649b17db126f884762dc25e2d17ced3f",
+        "size": 12461
       },
       {
         "path": "plugins/guia-sc/includes/core.php",

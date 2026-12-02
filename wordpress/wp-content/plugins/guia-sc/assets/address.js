@@ -1,6 +1,5 @@
 (() => {
     for (const form of document.querySelectorAll('[data-gsc-address]')) {
-        const mode = form.querySelector('[name="address_mode"]');
         const cep = form.querySelector('[name="address_cep"]');
         const street = form.querySelector('[name="address_street"]');
         const district = form.querySelector('[name="district_name"]');
@@ -14,27 +13,9 @@
         const digits = () => cep.value.replace(/\D/g, '');
         const format = value => value.length > 5 ? value.slice(0, 5) + '-' + value.slice(5) : value;
 
-        function setVisible(node, visible) {
-            node.hidden = !visible;
-            for (const input of node.querySelectorAll('input, button')) {
-                input.disabled = !visible;
-            }
-        }
-
-        function showMode() {
-            const fixed = mode.value === 'address';
-            for (const node of form.querySelectorAll('[data-gsc-fixed]')) setVisible(node, fixed);
-            setVisible(form.querySelector('[data-gsc-area]'), !fixed);
-            if (!fixed) {
-                clearTimeout(timer);
-                pending?.abort();
-                cep.setCustomValidity('');
-            }
-        }
-
         async function lookup() {
             const current = digits();
-            if (mode.value !== 'address' || current.length !== 8) return;
+            if (current.length !== 8) return;
             pending?.abort();
             const controller = new AbortController();
             pending = controller;
@@ -51,7 +32,7 @@
                     signal: controller.signal,
                 });
                 const data = await response.json();
-                if (pending !== controller || digits() !== current || mode.value !== 'address') return;
+                if (pending !== controller || digits() !== current) return;
                 if (!response.ok) {
                     if (data.code === 'gsc_cep_outside') cep.setCustomValidity(data.message);
                     status.textContent = typeof data.message === 'string'
@@ -107,14 +88,7 @@
                 cep.focus();
             }
         });
-        mode.addEventListener('change', () => {
-            showMode();
-            if (mode.value === 'address' && digits().length === 8 && !street.value) {
-                lookup();
-            }
-        });
         cep.value = format(lastCep);
         retry.hidden = false;
-        showMode();
     }
 })();

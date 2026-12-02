@@ -148,8 +148,9 @@ def main(browser):
     owner.locator('select[name="category"]').select_option(label="Casa e serviços")
     owner.locator('textarea[name="description"]').fill("Serviço local usado para validação.")
     assert owner.locator('datalist option[value="Jardim Cruzeiro do Sul"]').count() == 1
-    expect(owner.locator('input[name="address_cep"]')).to_be_hidden()
-    owner.locator('select[name="address_mode"]').select_option("address")
+    expect(owner.get_by_role("textbox", name="CEP (opcional)")).to_be_visible()
+    expect(owner.get_by_role("textbox", name=re.compile("Região onde você atende"))).to_be_visible()
+    expect(owner.get_by_role("combobox", name="Tipo de atendimento")).to_have_count(0)
     owner.locator('input[name="address_cep"]').fill("01001000")
     expect(owner.get_by_text("Esse CEP não pertence ao município de São Carlos")).to_be_visible()
     owner.locator('input[name="address_cep"]').fill("13576970")

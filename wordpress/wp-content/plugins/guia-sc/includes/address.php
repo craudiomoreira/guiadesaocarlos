@@ -121,14 +121,14 @@ function gsc_assign_district(int $id, array $profile, bool $can_add = false): vo
 }
 
 function gsc_address_details(array $input, array $previous): array|WP_Error {
-    $mode = gsc_input($input, 'address_mode') === 'address' ? 'address' : 'area';
+    $requested_mode = gsc_input($input, 'address_mode');
     $district = gsc_district_input($input, $previous);
     if (mb_strlen($district) > 110) {
         return new WP_Error('dados');
     }
     $address = '';
     $parts = [];
-    if ($mode === 'address') {
+    if (in_array($requested_mode, ['address', 'auto'], true)) {
         $raw_cep = trim(gsc_input($input, 'address_cep'));
         $parts = [
             'cep' => gsc_cep_digits($raw_cep),
@@ -136,9 +136,14 @@ function gsc_address_details(array $input, array $previous): array|WP_Error {
             'number' => trim(sanitize_text_field(gsc_input($input, 'address_number'))),
             'complement' => trim(sanitize_text_field(gsc_input($input, 'address_complement'))),
         ];
-        if ($raw_cep === '' && !array_filter($parts)) {
-            $address = array_key_exists('address', $input) ? trim(sanitize_text_field(gsc_input($input, 'address'))) : $previous['address'];
-            $parts = $address === $previous['address'] ? $previous['address_parts'] : [];
+        if ($raw_cep === '' && implode('', $parts) === '') {
+            if ($requested_mode === 'address') {
+                $address = array_key_exists('address', $input) ? trim(sanitize_text_field(gsc_input($input, 'address'))) : $previous['address'];
+                $parts = $address === $previous['address'] ? $previous['address_parts'] : [];
+            } else {
+                $address = !$previous['address_parts'] && empty($input['remove_legacy_address']) ? $previous['address'] : '';
+                $parts = [];
+            }
         } else {
             if (($raw_cep !== '' && $parts['cep'] === '') || $parts['street'] === '' || $parts['number'] === ''
                 || mb_strlen($parts['street']) > 140 || mb_strlen($parts['number']) > 20 || mb_strlen($parts['complement']) > 80) {
@@ -153,12 +158,12 @@ function gsc_address_details(array $input, array $previous): array|WP_Error {
             }
             $address = gsc_format_address($parts, $district);
         }
-        if ($address === '' || mb_strlen($address) > 400) {
+        if (($requested_mode === 'address' && $address === '') || mb_strlen($address) > 400) {
             return new WP_Error('endereco');
         }
     }
     return [
-        'address_mode' => $mode, 'address' => $address, 'address_parts' => $parts, 'district_input' => $district,
+        'address_mode' => $address !== '' ? 'address' : 'area', 'address' => $address, 'address_parts' => $parts, 'district_input' => $district,
         'address_public' => $address !== '' && !empty($input['address_public']),
         'map_public' => $address !== '' && !empty($input['address_public']) && !empty($input['map_public']),
     ];
@@ -189,22 +194,20 @@ function gsc_location_form(int $id): void {
     <fieldset class="gsc-fields" data-gsc-address data-cep-url="<?php echo esc_url(rest_url('gsc/v1/cep')); ?>"
         data-cep-nonce="<?php echo esc_attr(wp_create_nonce('wp_rest')); ?>">
         <legend>Localização</legend>
-        <label>Tipo de atendimento <select name="address_mode">
-            <option value="area" <?php selected($profile['address_mode'], 'area'); ?>>Área de atendimento</option>
-            <option value="address" <?php selected($profile['address_mode'], 'address'); ?>>Endereço fixo</option>
-        </select></label>
-        <label data-gsc-area>Área de atendimento pública <input name="area" placeholder="Ex.: São Carlos e região" maxlength="120" value="<?php echo esc_attr($profile['area']); ?>"></label>
-        <?php if (!$parts && $profile['address']) : ?>
-            <p data-gsc-fixed class="gsc-help">Endereço salvo: <?php echo esc_html($profile['address']); ?>. Preencha os campos abaixo para atualizar.</p>
-        <?php endif; ?>
-        <div class="gsc-form-grid" data-gsc-fixed>
-            <label>CEP <input name="address_cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"
+        <input type="hidden" name="address_mode" value="auto">
+        <p class="gsc-help">Informe o CEP para buscar a rua e o bairro. Se você atende on-line ou no endereço do cliente, pode deixar o endereço em branco.</p>
+        <div class="gsc-form-grid">
+            <label>CEP (opcional) <input name="address_cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"
                 aria-describedby="<?php echo esc_attr($status_id); ?>" value="<?php echo esc_attr($parts['cep'] ?? ''); ?>"></label>
             <div><button class="gsc-button gsc-button--outline" type="button" data-gsc-cep-retry hidden>Buscar CEP</button></div>
         </div>
-        <p class="gsc-help" data-gsc-fixed data-gsc-cep-status id="<?php echo esc_attr($status_id); ?>" role="status" aria-live="polite"></p>
-        <label data-gsc-fixed>Rua ou avenida <input name="address_street" autocomplete="address-line1" maxlength="140" value="<?php echo esc_attr($parts['street'] ?? ''); ?>"></label>
-        <div class="gsc-form-grid" data-gsc-fixed>
+        <p class="gsc-help" data-gsc-cep-status id="<?php echo esc_attr($status_id); ?>" role="status" aria-live="polite"></p>
+        <?php if (!$parts && $profile['address']) : ?>
+            <p class="gsc-help">Endereço salvo: <?php echo esc_html($profile['address']); ?>. Preencha os campos abaixo para atualizar.</p>
+            <label class="gsc-check"><input type="checkbox" name="remove_legacy_address" value="1"> Remover o endereço salvo</label>
+        <?php endif; ?>
+        <label>Rua ou avenida <input name="address_street" autocomplete="address-line1" maxlength="140" value="<?php echo esc_attr($parts['street'] ?? ''); ?>"></label>
+        <div class="gsc-form-grid">
             <label>Número <input name="address_number" maxlength="20" placeholder="Ex.: 123 ou s/n" value="<?php echo esc_attr($parts['number'] ?? ''); ?>"></label>
             <label>Complemento (opcional) <input name="address_complement" autocomplete="address-line2" maxlength="80" value="<?php echo esc_attr($parts['complement'] ?? ''); ?>"></label>
         </div>
@@ -212,12 +215,15 @@ function gsc_location_form(int $id): void {
         <datalist id="<?php echo esc_attr($list_id); ?>">
             <?php foreach (gsc_district_options() as $name) : ?><option value="<?php echo esc_attr($name); ?>"></option><?php endforeach; ?>
         </datalist>
-        <div class="gsc-form-grid" data-gsc-fixed>
+        <div class="gsc-form-grid">
             <label>Cidade <input name="address_city" readonly value="São Carlos"></label>
             <label>UF <input name="address_state" readonly value="SP"></label>
         </div>
-        <label data-gsc-fixed class="gsc-check"><input type="checkbox" name="address_public" <?php checked($profile['address_public']); ?>> Exibir endereço no perfil</label>
-        <label data-gsc-fixed class="gsc-check"><input type="checkbox" name="map_public" <?php checked($profile['map_public']); ?>> Autorizar o ponto exato no mapa público</label>
+        <label class="gsc-check"><input type="checkbox" name="address_public" <?php checked($profile['address_public']); ?>> Exibir endereço no perfil</label>
+        <label class="gsc-check"><input type="checkbox" name="map_public" <?php checked($profile['map_public']); ?>> Autorizar o ponto exato no mapa público</label>
+        <label>Região onde você atende (opcional) <input name="area" placeholder="Ex.: São Carlos e região" maxlength="120" value="<?php echo esc_attr($profile['area']); ?>">
+            <small class="gsc-help">A região informada aparece no perfil do negócio.</small>
+        </label>
     </fieldset>
     <?php
 }

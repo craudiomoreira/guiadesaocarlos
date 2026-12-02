@@ -84,11 +84,16 @@ if ($mode === 'listings') {
         && has_term('centro', GSC_DISTRICT, $id), 'Endereço dividido e bairro do CEP persistidos');
     gsc_test_check($profile['cnpj'] === '27865757000102' && !$public['address'] && !$public['point'], 'Endereço e CNPJ preservados como privados');
     $old = array_replace(gsc_profile(), ['address' => 'Rua anterior, 20', 'address_mode' => 'address']);
-    $same = gsc_address_details(['address_mode' => 'address', 'address_cep' => '', 'address_number' => ''], $old);
+    $same = gsc_address_details(['address_mode' => 'auto'], $old);
     gsc_test_check($same['address'] === $old['address'], 'Endereço antigo preservado ao editar outros campos');
-    $manual = gsc_address_details(['address_mode' => 'address', 'address_cep' => '13576970', 'address_street' => 'Rua preenchida pelo anunciante', 'address_number' => 's/n'], gsc_profile());
+    $removed = gsc_address_details(['address_mode' => 'auto', 'remove_legacy_address' => '1'], $old);
+    gsc_test_check($removed['address'] === '', 'Remoção de endereço antigo por escolha explícita');
+    $blank = gsc_address_details(['address_mode' => 'auto', 'address_public' => 'on', 'map_public' => 'on'], $profile);
+    gsc_test_check($blank['address_mode'] === 'area' && !$blank['address'] && !$blank['address_parts']
+        && !$blank['address_public'] && !$blank['map_public'], 'Formulário aceita endereço em branco e mantém a privacidade');
+    $manual = gsc_address_details(['address_mode' => 'auto', 'address_cep' => '13576970', 'address_street' => 'Rua preenchida pelo anunciante', 'address_number' => 's/n'], gsc_profile());
     gsc_test_check(is_array($manual) && $manual['address_parts']['number'] === 's/n', 'CEP genérico aceita endereço manual');
-    $outside = gsc_address_details(['address_mode' => 'address', 'address_cep' => '01001000', 'address_street' => 'Praça da Sé', 'address_number' => '10'], gsc_profile());
+    $outside = gsc_address_details(['address_mode' => 'auto', 'address_cep' => '01001000', 'address_street' => 'Praça da Sé', 'address_number' => '10'], gsc_profile());
     gsc_test_check(is_wp_error($outside) && $outside->get_error_code() === 'cep-fora', 'CEP de outro município recusado no servidor');
     $other = $account(GSC_ADVERTISER);
     gsc_test_check(gsc_owns($id, (int) $listing->post_author) && !gsc_owns($id, $other->ID), 'Propriedade verificada por registro');
