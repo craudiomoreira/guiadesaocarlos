@@ -1,0 +1,491 @@
+<?php
+
+defined('ABSPATH') || exit;
+
+add_filter('use_block_editor_for_post_type', static function (bool $use, string $type): bool {
+    return $type === GSC_BUSINESS ? false : $use;
+}, 10, 2);
+
+function gsc_owns(int $id, int $user = 0): bool {
+    $item = get_post($id);
+    $user = $user ?: get_current_user_id();
+    return $user > 0 && $item && $item->post_type === GSC_BUSINESS && (int) $item->post_author === $user;
+}
+
+function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
+    $profile = gsc_profile($id);
+    ?>
+    <fieldset class="gsc-fields">
+        <legend>Localização e contato</legend>
+        <label>Tipo de atendimento <select name="address_mode">
+            <option value="area" <?php selected($profile['address_mode'], 'area'); ?>>Área de atendimento</option>
+            <option value="address" <?php selected($profile['address_mode'], 'address'); ?>>Endereço fixo</option>
+        </select></label>
+        <label>Área de atendimento pública <input name="area" placeholder="Ex.: São Carlos e região" maxlength="120" value="<?php echo esc_attr($profile['area']); ?>"></label>
+        <label>Endereço completo <input name="address" autocomplete="street-address" maxlength="200" value="<?php echo esc_attr($profile['address']); ?>"></label>
+        <label class="gsc-check"><input type="checkbox" name="address_public" <?php checked($profile['address_public']); ?>> Exibir endereço no perfil</label>
+        <label class="gsc-check"><input type="checkbox" name="map_public" <?php checked($profile['map_public']); ?>> Autorizar o ponto exato no mapa público</label>
+        <div class="gsc-form-grid">
+        <?php foreach (['whatsapp' => 'WhatsApp', 'phone' => 'Telefone', 'website' => 'Site', 'instagram' => 'Instagram'] as $key => $label) : ?>
+            <div>
+                <label><?php echo esc_html($label); ?> <input type="<?php echo in_array($key, ['phone', 'whatsapp'], true) ? 'tel' : 'url'; ?>" name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($profile[$key]); ?>"></label>
+                <label class="gsc-check"><input type="checkbox" name="<?php echo esc_attr('show_' . $key); ?>" <?php checked(in_array($key, $profile['public_contacts'], true)); ?>> Exibir <?php echo esc_html($label); ?></label>
+            </div>
+        <?php endforeach; ?>
+        </div>
+    </fieldset>
+    <fieldset class="gsc-fields">
+        <legend>Detalhes do perfil</legend>
+        <label>Serviços <textarea name="services" maxlength="1800" rows="3"><?php echo esc_textarea($profile['services']); ?></textarea></label>
+        <label>Horário de atendimento <input name="hours" maxlength="160" value="<?php echo esc_attr($profile['hours']); ?>"></label>
+        <label>CNPJ (opcional e privado) <input name="cnpj" autocapitalize="characters" maxlength="18" value="<?php echo esc_attr($profile['cnpj']); ?>"></label>
+        <?php if (!$admin) : ?>
+            <label>Logo ou foto de capa <input type="file" name="gsc_cover" accept="image/jpeg,image/png,image/webp"></label>
+            <?php if ($id && has_post_thumbnail($id)) : ?><label class="gsc-check"><input type="checkbox" name="remove_cover"> Remover foto de capa atual</label><?php endif; ?>
+            <?php if ($profile['gallery']) : ?>
+                <div class="gsc-gallery-edit">
+                    <?php foreach ($profile['gallery'] as $attachment) : ?>
+                        <label class="gsc-check"><?php echo wp_get_attachment_image((int) $attachment, 'thumbnail'); ?><input type="checkbox" name="remove_gallery[]" value="<?php echo esc_attr($attachment); ?>"> Remover foto</label>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+            <label>Adicionar fotos públicas à galeria <input type="file" name="gsc_gallery[]" multiple accept="image/jpeg,image/png,image/webp"></label>
+            <p class="gsc-help">Envie até 4 fotos de galeria e uma capa, em JPG, PNG ou WebP, com até 4 MB cada. Envie somente imagens autorizadas para publicação.</p>
+        <?php endif; ?>
+    </fieldset>
+    <?php
+}
+
+function gsc_media_from_request(): array|WP_Error {
+    $cover = $_FILES['gsc_cover'] ?? [];
+    $gallery = $_FILES['gsc_gallery'] ?? [];
+    $files = [];
+    if (isset($cover['error']) && $cover['error'] !== UPLOAD_ERR_NO_FILE) {
+        $files['cover'] = $cover;
+    }
+    foreach ((array) ($gallery['name'] ?? []) as $index => $name) {
+        if (($gallery['error'][$index] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $files['gallery_' . $index] = [
+            'name' => $name, 'tmp_name' => $gallery['tmp_name'][$index], 'size' => $gallery['size'][$index],
+            'error' => $gallery['error'][$index], 'type' => $gallery['type'][$index],
+        ];
+    }
+    $mimes = ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    foreach ($files as $file) {
+        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 4 * MB_IN_BYTES || !is_uploaded_file($file['tmp_name'])) {
+            return new WP_Error('media', 'Limite ou arquivo inválido.');
+        }
+        $type = wp_check_filetype_and_ext($file['tmp_name'], $file['name'], $mimes);
+        $dimensions = wp_getimagesize($file['tmp_name']);
+        if (empty($type['type']) || !$dimensions || $dimensions[0] * $dimensions[1] > 20000000) {
+            return new WP_Error('media', 'Formato ou dimensões inválidas.');
+        }
+    }
+    return $files;
+}
+
+function gsc_store_media(array $files, int $post_id): array|WP_Error {
+    if (!$files) {
+        return [];
+    }
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    require_once ABSPATH . 'wp-admin/includes/media.php';
+    require_once ABSPATH . 'wp-admin/includes/image.php';
+    $stored = [];
+    foreach ($files as $key => $file) {
+        $slot = 'gsc_checked_media';
+        $_FILES[$slot] = $file;
+        $attachment = media_handle_upload($slot, $post_id, [], [
+            'test_form' => false, 'mimes' => ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'],
+        ]);
+        unset($_FILES[$slot]);
+        if (is_wp_error($attachment)) {
+            foreach ($stored as $uploaded) {
+                wp_delete_attachment($uploaded, true);
+            }
+            return $attachment;
+        }
+        $stored[$key] = $attachment;
+    }
+    return $stored;
+}
+
+function gsc_submit_profile(int $user, int $id): string {
+    $current = $id ? get_post($id) : null;
+    if ($id && (!gsc_owns($id, $user) || !in_array($current->post_status, ['draft', 'pending', 'publish', 'gsc_returned'], true))) {
+        return 'acesso';
+    }
+    $name = trim(sanitize_text_field(gsc_input($_POST, 'title')));
+    $category = absint(gsc_input($_POST, 'category'));
+    $district = absint(gsc_input($_POST, 'district'));
+    $comment = trim(sanitize_textarea_field(gsc_input($_POST, 'description')));
+    if ($name === '' || mb_strlen($name) > 100 || !term_exists($category, GSC_CATEGORY)
+        || ($district && !term_exists($district, GSC_DISTRICT)) || mb_strlen($comment) > 2500) {
+        return 'dados';
+    }
+    if (!$id && !current_user_can('moderate_gsc_directory')) {
+        $total = new WP_Query([
+            'post_type' => GSC_BUSINESS, 'post_status' => ['draft', 'pending', 'publish', 'gsc_returned', 'gsc_suspended'],
+            'author' => $user, 'fields' => 'ids', 'posts_per_page' => 1,
+        ]);
+        if ($total->found_posts >= gsc_listing_limit($user)) {
+            return 'limite';
+        }
+    }
+    $duplicate = get_posts([
+        'post_type' => GSC_BUSINESS, 'post_status' => ['draft', 'pending', 'publish', 'gsc_returned', 'gsc_suspended'],
+        'title' => $name, 'author' => $user, 'post__not_in' => [$id], 'fields' => 'ids', 'numberposts' => 1,
+    ]);
+    if ($duplicate) {
+        return 'duplicado';
+    }
+    $previous = gsc_profile($id);
+    $data = gsc_sanitize_profile($_POST, $previous);
+    if (mb_strlen($data['address']) > 200 || mb_strlen($data['area']) > 120 || mb_strlen($data['hours']) > 160
+        || mb_strlen($data['services']) > 1800 || ($data['address_mode'] === 'address' && $data['address'] === '')
+        || ($data['cnpj'] !== '' && !preg_match('/^[0-9A-Z]{12}[0-9]{2}$/D', $data['cnpj']))) {
+        return 'dados';
+    }
+    $remove = is_array($_POST['remove_gallery'] ?? null) ? array_map('absint', $_POST['remove_gallery']) : [];
+    $data['gallery'] = array_values(array_diff($data['gallery'], $remove));
+    $files = gsc_media_from_request();
+    if (is_wp_error($files) || count($data['gallery']) + count($files) - (int) isset($files['cover']) > 4) {
+        return 'midia';
+    }
+
+    // The new record stays private until every required field and attachment has been saved.
+    $was_new = $id === 0;
+    if ($was_new) {
+        $id = wp_insert_post(wp_slash(['post_type' => GSC_BUSINESS, 'post_status' => 'draft', 'post_title' => $name, 'post_author' => $user]), true);
+        if (is_wp_error($id) || !$id) {
+            return 'dados';
+        }
+    }
+    $media = gsc_store_media($files, $id);
+    if (is_wp_error($media)) {
+        if ($was_new) {
+            wp_delete_post($id, true);
+        }
+        return 'midia';
+    }
+    // Move published listings to review before changing public fields, to avoid exposing an unreviewed edit.
+    $saved = wp_update_post(wp_slash(['ID' => $id, 'post_title' => $name, 'post_content' => $comment, 'post_status' => 'pending']), true);
+    if (is_wp_error($saved) || !$saved) {
+        foreach ($media as $attachment) {
+            wp_delete_attachment($attachment, true);
+        }
+        if ($was_new) {
+            wp_delete_post($id, true);
+        }
+        return 'dados';
+    }
+    wp_set_object_terms($id, [$category], GSC_CATEGORY);
+    wp_set_object_terms($id, $district ? [$district] : [], GSC_DISTRICT);
+    if (!empty($_POST['remove_cover'])) {
+        delete_post_thumbnail($id);
+    }
+    if (isset($media['cover'])) {
+        set_post_thumbnail($id, $media['cover']);
+        unset($media['cover']);
+    }
+    $data['gallery'] = array_values(array_merge($data['gallery'], $media));
+    gsc_save_profile($id, $data, $previous);
+    gsc_audit($id, 'submitted');
+    gsc_metric('anuncio_enviado');
+    $person = get_user_by('id', $user);
+    gsc_transactional($person->user_email, 'Seu negócio foi enviado para revisão', 'Você pode acompanhar a revisão em ' . gsc_route('painel'));
+    return 'enviado';
+}
+
+add_action('admin_post_gsc_submit_profile', static function (): void {
+    $id = absint(gsc_input($_POST, 'listing'));
+    check_admin_referer('gsc_submit_profile_' . $id);
+    if (!current_user_can('gsc_submit_business')) {
+        wp_die('Acesso restrito.', '', ['response' => 403]);
+    }
+    $user = get_current_user_id();
+    $lock = 'gsc_listing_lock_' . $user;
+    $result = 'ocupado';
+    if (add_option($lock, time(), '', false)) {
+        try {
+            $saved = $id ? gsc_payment_lock($id, static fn (): string => gsc_submit_profile($user, $id)) : gsc_submit_profile($user, $id);
+            $result = is_string($saved) ? $saved : 'ocupado';
+        } finally {
+            delete_option($lock);
+        }
+    }
+    $query = ['aviso' => $result];
+    if ($id && $result !== 'enviado' && gsc_owns($id, $user)) {
+        $query['editar'] = $id;
+    }
+    gsc_redirect(gsc_route('painel', $query));
+});
+
+add_filter('wp_insert_post_data', static function (array $data, array $requested): array {
+    if ($data['post_type'] === GSC_BUSINESS && $data['post_status'] === 'publish') {
+        $id = (int) ($requested['ID'] ?? 0);
+        if (!$id || !has_term('', GSC_CATEGORY, $id)) {
+            $data['post_status'] = 'pending';
+        }
+    }
+    return $data;
+}, 10, 2);
+
+function gsc_listing_form(int $id = 0): void {
+    $item = $id ? get_post($id) : null;
+    $category = $id ? wp_get_object_terms($id, GSC_CATEGORY, ['fields' => 'ids']) : [];
+    $district = $id ? wp_get_object_terms($id, GSC_DISTRICT, ['fields' => 'ids']) : [];
+    ?>
+    <section class="gsc-panel">
+        <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
+        <p><?php echo $id && $item->post_status === 'publish' ? 'As alterações voltam para revisão. O perfil sai da busca temporariamente após o envio.' : 'Comece com o nome e a categoria. Você pode complementar o perfil antes de enviar.'; ?></p>
+        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="gsc_submit_profile">
+            <input type="hidden" name="listing" value="<?php echo esc_attr($id); ?>">
+            <?php wp_nonce_field('gsc_submit_profile_' . $id); ?>
+            <label>Nome do negócio ou serviço <input name="title" required maxlength="100" value="<?php echo esc_attr($item->post_title ?? ''); ?>"></label>
+            <div class="gsc-form-grid">
+            <?php foreach (['category' => [GSC_CATEGORY, 'Categoria', $category], 'district' => [GSC_DISTRICT, 'Bairro (opcional)', $district]] as $field => [$taxonomy, $label, $selected]) : ?>
+                <label><?php echo esc_html($label); ?> <select name="<?php echo esc_attr($field); ?>" <?php echo $field === 'category' ? 'required' : ''; ?>>
+                    <option value="">Selecione</option>
+                    <?php foreach (gsc_terms($taxonomy) as $term) : ?>
+                        <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected($term->term_id, is_array($selected) ? ($selected[0] ?? 0) : 0); ?>><?php echo esc_html($term->name); ?></option>
+                    <?php endforeach; ?>
+                </select></label>
+            <?php endforeach; ?>
+            </div>
+            <label>Descrição pública <textarea name="description" maxlength="2500" rows="4"><?php echo esc_textarea($item->post_content ?? ''); ?></textarea></label>
+            <details <?php echo $id ? 'open' : ''; ?>><summary>Completar localização, contatos, fotos e horários</summary><?php gsc_profile_form_fields($id); ?></details>
+            <button class="gsc-button" type="submit">Enviar para revisão</button>
+        </form>
+    </section>
+    <?php
+}
+
+add_shortcode('gsc_dashboard', static function (): string {
+    if (!is_user_logged_in() || !current_user_can('gsc_submit_business')) {
+        return '<p>Acesso ao painel restrito aos anunciantes do Guia.</p>';
+    }
+    $user = wp_get_current_user();
+    $items = get_posts([
+        'post_type' => GSC_BUSINESS, 'author' => $user->ID, 'numberposts' => 100,
+        'post_status' => ['draft', 'pending', 'publish', 'gsc_returned', 'gsc_suspended'],
+    ]);
+    $id = absint(gsc_input($_GET, 'editar'));
+    ob_start();
+    gsc_request_notice([
+        'dados' => 'Confira os campos do perfil, incluindo a categoria e o endereço quando aplicável.',
+        'duplicado' => 'Já existe um negócio com esse nome na sua conta.',
+        'midia' => 'Confira o formato, tamanho e quantidade das imagens.',
+        'enviado' => 'Perfil enviado para revisão. Acompanhe o status neste painel.',
+        'limite' => 'Você atingiu o limite de perfis do seu plano.',
+        'acesso' => 'Este perfil não está disponível para edição.',
+        'ocupado' => 'Um envio já está em andamento. Aguarde e tente novamente.',
+        'conta' => 'Conta atualizada.',
+        'google' => 'Não foi possível vincular o Google. Use o mesmo e-mail da sua conta.',
+    ]);
+    ?>
+    <h2>Seus negócios</h2>
+    <?php if (!$items) : ?><p>Cadastre seu primeiro negócio e envie o perfil para revisão.</p><?php endif; ?>
+    <div class="gsc-dashboard-list">
+        <?php foreach ($items as $item) :
+            $reason = get_post_meta($item->ID, '_gsc_review_reason', true);
+            $state = match ($item->post_status) {
+                'publish' => 'Publicado', 'pending' => 'Em revisão', 'gsc_returned' => 'Ajustes solicitados', 'gsc_suspended' => 'Suspenso', default => 'Incompleto',
+            };
+            ?>
+            <article class="gsc-panel">
+                <h3><?php echo esc_html($item->post_title); ?></h3>
+                <p><?php echo esc_html($state); ?> · <?php echo esc_html(gsc_is_premium($item->ID) ? 'Premium até ' . wp_date('d/m/Y', gsc_plan_until($item->ID)) : 'Plano gratuito'); ?></p>
+                <?php if ($reason && in_array($item->post_status, ['gsc_returned', 'gsc_suspended'], true)) : ?><p><?php echo esc_html($reason); ?></p><?php endif; ?>
+                <div class="gsc-actions">
+                    <?php if ($item->post_status !== 'gsc_suspended') : ?>
+                        <a href="<?php echo esc_url(gsc_route('painel', ['editar' => $item->ID])); ?>">Editar perfil</a>
+                    <?php endif; ?>
+                    <?php if ($item->post_status === 'publish') : ?>
+                        <a href="<?php echo esc_url(get_permalink($item)); ?>">Ver perfil</a>
+                        <a href="<?php echo esc_url(gsc_route('checkout', ['negocio' => $item->ID])); ?>">Gerenciar plano</a>
+                    <?php endif; ?>
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </div>
+    <?php if ($id ? gsc_owns($id) && in_array(get_post_status($id), ['draft', 'pending', 'publish', 'gsc_returned'], true) : count($items) < gsc_listing_limit($user->ID)) {
+        gsc_listing_form($id);
+    } elseif (!$id) {
+        echo '<p>Você atingiu o limite de perfis disponível no seu plano.</p>';
+    } ?>
+    <section class="gsc-panel">
+        <h2>Sua conta</h2>
+        <p><?php echo esc_html($user->user_email); ?></p>
+        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
+            <?php gsc_action_form('gsc_update_account'); ?>
+            <label>Seu nome <input name="name" required maxlength="100" value="<?php echo esc_attr($user->display_name); ?>"></label>
+            <button class="gsc-button gsc-button--outline" type="submit">Salvar nome</button>
+        </form>
+        <div class="gsc-actions">
+            <?php if (gsc_google_configured()) : ?><a href="<?php echo esc_url(gsc_google_url(gsc_route('painel'), true)); ?>">Vincular conta Google</a><?php endif; ?>
+            <a href="<?php echo esc_url(wp_logout_url(home_url('/'))); ?>">Sair</a>
+        </div>
+    </section>
+    <?php
+    return ob_get_clean();
+});
+
+add_action('add_meta_boxes_' . GSC_BUSINESS, static function (): void {
+    add_meta_box('gsc-profile', 'Dados do negócio', 'gsc_admin_profile', GSC_BUSINESS, 'normal');
+    add_meta_box('gsc-review', 'Revisão e titularidade', 'gsc_review_box', GSC_BUSINESS, 'normal');
+});
+
+function gsc_admin_profile(WP_Post $post): void {
+    if (!current_user_can('moderate_gsc_directory')) {
+        return;
+    }
+    wp_nonce_field('gsc_admin_profile_' . $post->ID, 'gsc_profile_nonce');
+    gsc_profile_form_fields($post->ID, true);
+    $point = gsc_point(get_post_meta($post->ID, '_gsc_point', true));
+    ?>
+    <p><label>Latitude <input name="gsc_lat" value="<?php echo esc_attr($point['lat'] ?? ''); ?>"></label>
+       <label>Longitude <input name="gsc_lng" value="<?php echo esc_attr($point['lng'] ?? ''); ?>"></label></p>
+    <p>Revise o endereço e salve antes de usar a geocodificação. As coordenadas só aparecem com autorização para endereço e mapa.</p>
+    <?php
+}
+
+add_action('save_post_' . GSC_BUSINESS, static function (int $id): void {
+    if (wp_is_post_revision($id) || !current_user_can('moderate_gsc_directory') || !current_user_can('edit_post', $id)
+        || !wp_verify_nonce(gsc_input($_POST, 'gsc_profile_nonce'), 'gsc_admin_profile_' . $id)) {
+        return;
+    }
+    $previous = gsc_profile($id);
+    $next = gsc_sanitize_profile($_POST, $previous);
+    $old_point = gsc_point(get_post_meta($id, '_gsc_point', true));
+    $point = gsc_point(['lat' => gsc_input($_POST, 'gsc_lat'), 'lng' => gsc_input($_POST, 'gsc_lng')]);
+    gsc_save_profile($id, $next, $previous);
+    if ($next['address'] && ($next['address'] === $previous['address'] || $point !== $old_point)) {
+        if ($point) {
+            update_post_meta($id, '_gsc_point', $point);
+        } else {
+            delete_post_meta($id, '_gsc_point');
+        }
+    }
+    gsc_invalidate_map();
+    gsc_audit($id, 'admin_edit');
+});
+
+function gsc_review_box(WP_Post $item): void {
+    if (!current_user_can('moderate_gsc_directory') || $item->post_status === 'auto-draft') {
+        return;
+    }
+    $own = get_user_by('id', (int) $item->post_author);
+    ?>
+    <p>Proprietário atual: <?php echo esc_html($own ? $own->display_name . ' (ID ' . $own->ID . ')' : 'sem responsável'); ?>.</p>
+    <?php if (get_post_meta($item->ID, '_gsc_verified', true)) : ?><p>Titularidade verificada.</p><?php endif; ?>
+    <p>As ações abaixo usam o último conteúdo salvo.</p>
+    <p><label>Motivo da decisão ou referência da validação <input form="gsc-review-action" class="large-text" name="gsc_reason" maxlength="300"></label></p>
+    <p><?php foreach (['approve' => 'Aprovar e publicar', 'return' => 'Devolver', 'suspend' => 'Suspender', 'geocode' => 'Geocodificar endereço salvo'] as $action => $label) : ?>
+        <button class="button" type="submit" form="gsc-review-action" name="gsc_review_action" value="<?php echo esc_attr($action); ?>"><?php echo esc_html($label); ?></button>
+    <?php endforeach; ?></p>
+    <?php if (current_user_can('manage_options')) : ?>
+        <p><label>ID do novo responsável <input form="gsc-review-action" type="number" min="1" name="gsc_new_owner"></label>
+        <button class="button" type="submit" form="gsc-review-action" name="gsc_review_action" value="transfer">Validar e transferir</button></p>
+        <p class="description">Confirme a identidade e a autorização antes de transferir. Registre a referência da verificação no motivo.</p>
+    <?php endif; ?>
+    <h4>Histórico de decisões</h4>
+    <ul><?php foreach (array_slice(array_reverse(get_post_meta($item->ID, '_gsc_audit', false)), 0, 15) as $log) : ?>
+        <li><?php echo esc_html($log['at'] . ' · ' . $log['action'] . ' · usuário ' . $log['actor'] . ($log['detail'] ? ' · ' . $log['detail'] : '')); ?></li>
+    <?php endforeach; ?></ul>
+    <?php
+}
+
+add_action('admin_footer', static function (): void {
+    $id = absint(gsc_input($_GET, 'post'));
+    if (!$id || get_post_type($id) !== GSC_BUSINESS || !current_user_can('edit_post', $id)) {
+        return;
+    }
+    ?>
+    <form id="gsc-review-action" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+        <input type="hidden" name="action" value="gsc_review">
+        <input type="hidden" name="post_ID" value="<?php echo esc_attr($id); ?>">
+        <?php wp_nonce_field('gsc_review_' . $id, 'gsc_review_nonce'); ?>
+    </form>
+    <?php
+});
+
+function gsc_moderate(int $id, string $action, string $reason): bool {
+    if ($action === 'geocode') {
+        return gsc_geocode($id);
+    }
+    if ($action === 'transfer') {
+        $to = absint(gsc_input($_POST, 'gsc_new_owner'));
+        $person = get_user_by('id', $to);
+        if (!current_user_can('manage_options') || !$person || !in_array(GSC_ADVERTISER, $person->roles, true) || !$reason || gsc_owns($id, $to)) {
+            return false;
+        }
+        $from = (int) get_post_field('post_author', $id);
+        $result = wp_update_post(['ID' => $id, 'post_author' => $to], true);
+        if (is_wp_error($result) || !$result) {
+            return false;
+        }
+        update_post_meta($id, '_gsc_verified', gmdate('c'));
+        gsc_audit($id, 'transfer', "Responsável {$from} → {$to}. {$reason}");
+        return true;
+    }
+    $status = match ($action) {
+        'approve' => 'publish', 'return' => 'gsc_returned', 'suspend' => 'gsc_suspended', default => '',
+    };
+    if (!$status || ($action !== 'approve' && $reason === '') || ($action === 'approve' && !has_term('', GSC_CATEGORY, $id))) {
+        return false;
+    }
+    if (get_post_status($id) === $status) {
+        return true;
+    }
+    $result = wp_update_post(['ID' => $id, 'post_status' => $status], true);
+    if (is_wp_error($result) || !$result) {
+        return false;
+    }
+    update_post_meta($id, '_gsc_review_reason', $reason);
+    gsc_audit($id, $action, $reason);
+    $person = get_user_by('id', (int) get_post_field('post_author', $id));
+    if ($person && $action !== 'approve') {
+        $subject = $action === 'return' ? 'Seu perfil precisa de ajustes' : 'Seu perfil foi suspenso';
+        gsc_transactional($person->user_email, $subject, $reason . "\n\n" . gsc_route('painel'));
+    }
+    return true;
+}
+
+add_action('admin_post_gsc_review', static function (): void {
+    $id = absint(gsc_input($_POST, 'post_ID'));
+    check_admin_referer('gsc_review_' . $id, 'gsc_review_nonce');
+    if (get_post_type($id) !== GSC_BUSINESS || !current_user_can('moderate_gsc_directory') || !current_user_can('edit_post', $id)) {
+        wp_die('Acesso restrito.', '', ['response' => 403]);
+    }
+    $action = sanitize_key(gsc_input($_POST, 'gsc_review_action'));
+    $reason = trim(sanitize_textarea_field(gsc_input($_POST, 'gsc_reason')));
+    $result = gsc_payment_lock($id, static fn (): bool => gsc_moderate($id, $action, $reason));
+    gsc_redirect(add_query_arg('gsc_review_result', $result === true ? 'ok' : 'erro', get_edit_post_link($id, 'raw')));
+});
+
+add_action('admin_notices', static function (): void {
+    $result = gsc_input($_GET, 'gsc_review_result');
+    if (in_array($result, ['ok', 'erro'], true)) {
+        printf('<div class="notice notice-%s"><p>%s</p></div>', $result === 'ok' ? 'success' : 'warning',
+            $result === 'ok' ? 'Decisão registrada.' : 'A ação não foi aplicada. Confira o status, a categoria, as permissões e os dados obrigatórios.');
+    }
+});
+
+add_action('transition_post_status', static function (string $new, string $old, WP_Post $post): void {
+    if ($post->post_type !== GSC_BUSINESS || $new === $old) {
+        return;
+    }
+    gsc_invalidate_map();
+    if ($new === 'publish') {
+        gsc_metric('anuncio_publicado');
+        gsc_audit($post->ID, 'published');
+        $person = get_user_by('id', (int) $post->post_author);
+        if ($person && in_array(GSC_ADVERTISER, $person->roles, true)) {
+            gsc_transactional($person->user_email, 'Seu negócio foi publicado no Guia', 'Veja o perfil em ' . get_permalink($post));
+        }
+    }
+}, 10, 3);

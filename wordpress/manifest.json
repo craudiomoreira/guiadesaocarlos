@@ -1,0 +1,155 @@
+{
+  "plugins/guia-sc": {
+    "package": "plugins-guia-sc.zip",
+    "sha256": "c3db3ee9138ab790f0c6f9a0fc46970057dec991b8645cd9e1e142875e85bd19",
+    "files": [
+      {
+        "path": "plugins/guia-sc/assets/map.js",
+        "sha256": "5ce876cd93e41cae0b0afbd066cd2d9f79101ebf51e6244748521d999b3b760e",
+        "size": 906
+      },
+      {
+        "path": "plugins/guia-sc/assets/metrics.js",
+        "sha256": "9d463bed23806da1cc1d016f753b7d90ecce76aa5c91bef9b9054e89c62b5a21",
+        "size": 4318
+      },
+      {
+        "path": "plugins/guia-sc/guia-sc.php",
+        "sha256": "a6f861b8fe1ea29f600136f578e41cb1d39bf687933d4f6114fbc4a2cd49bfb0",
+        "size": 590
+      },
+      {
+        "path": "plugins/guia-sc/includes/accounts.php",
+        "sha256": "d43848db0a58240ae71cadd9db2ed5879c73506360ada78ebd403af8201a61ef",
+        "size": 19842
+      },
+      {
+        "path": "plugins/guia-sc/includes/core.php",
+        "sha256": "bda7d6272a4a07c89a84bae4ec91e2a88e8bf86c09d72885579c2282ff732ee9",
+        "size": 9933
+      },
+      {
+        "path": "plugins/guia-sc/includes/directory.php",
+        "sha256": "4b9b7c5bfeb0d1115e82b824bd2b8bf5edd478a37897016e03ab794322ad5027",
+        "size": 13627
+      },
+      {
+        "path": "plugins/guia-sc/includes/geo.php",
+        "sha256": "9bdaf3fb15c87e30d5fc5dc15ef3bf99225ecfe7b87ad31b86f49a90ff67a7c0",
+        "size": 6436
+      },
+      {
+        "path": "plugins/guia-sc/includes/metrics.php",
+        "sha256": "f7a4f5fa84774f8dfb67f52f8fc367b673cdfc676e3f13bdc2c9fd8f3e21b4c2",
+        "size": 4784
+      },
+      {
+        "path": "plugins/guia-sc/includes/moderation.php",
+        "sha256": "fd8d2e84a3ccacfd23f21db356187afe5f1d52826eae3840949d8c4f618361b6",
+        "size": 26429
+      },
+      {
+        "path": "plugins/guia-sc/includes/notifications.php",
+        "sha256": "27adac976fdc6a28df1a1df192fd22904fdce7b00651f219d8b4e784fef22c35",
+        "size": 18688
+      },
+      {
+        "path": "plugins/guia-sc/includes/payments.php",
+        "sha256": "9f7805726ad8084ce016b5c828d33a69536b50fc35f1c0fbcbd4bc3a7013590a",
+        "size": 22540
+      }
+    ]
+  },
+  "plugins/guia-sc-agenda": {
+    "package": "plugins-guia-sc-agenda.zip",
+    "sha256": "3f5ac19843515dbc5b269dc51bbfeae9422558db6a0d5582dd24830d20011431",
+    "files": [
+      {
+        "path": "plugins/guia-sc-agenda/guia-sc-agenda.php",
+        "sha256": "58a028b0d702e420ce83d76b79d4a35ff242e7ae2d0faa664b7c767293f7061d",
+        "size": 15518
+      },
+      {
+        "path": "plugins/guia-sc-agenda/sources.php",
+        "sha256": "4a3a589c5d86d9e497d0e8e327127db12494fab1d9b2cdfa41a2d59c4654f177",
+        "size": 7504
+      }
+    ]
+  },
+  "themes/guia-sc": {
+    "package": "themes-guia-sc.zip",
+    "sha256": "4edeef9d279fb9e750722629cdb4b921e6c2b04baeb849372a8ce39df19a9d08",
+    "files": [
+      {
+        "path": "themes/guia-sc/404.php",
+        "sha256": "9ece6e0ee10d09df77380ccc9ddf170139f77f3fb876959538390c61a7fd1e08",
+        "size": 511
+      },
+      {
+        "path": "themes/guia-sc/assets/images/catedral.webp",
+        "sha256": "f280924f06672a779ff6ca03c01dd797b550505c322a08d75d056f976f8baa1e",
+        "size": 105886
+      },
+      {
+        "path": "themes/guia-sc/assets/images/praca-xv.webp",
+        "sha256": "f6faca127b00892fa516045332d8203309eae25739c48a7d023ecf704f365792",
+        "size": 249274
+      },
+      {
+        "path": "themes/guia-sc/assets/site.js",
+        "sha256": "7fc416658b16bf333395d561baa25aafa39b65040aeb8b5c4606499fe197447d",
+        "size": 855
+      },
+      {
+        "path": "themes/guia-sc/footer.php",
+        "sha256": "44bd99d6252866701847b6022e2cc25af08b46b7492425415a7aa2396d8f849d",
+        "size": 1411
+      },
+      {
+        "path": "themes/guia-sc/front-page.php",
+        "sha256": "a565efa1b1499b314d3d67eeaba0d5ba8b0e89c464ef1bf5a98fa2d1a7354d58",
+        "size": 8050
+      },
+      {
+        "path": "themes/guia-sc/functions.php",
+        "sha256": "45306d1182145a1d650b8e95c19297e4020fe882ec024315e35fe19496f1b1a8",
+        "size": 7404
+      },
+      {
+        "path": "themes/guia-sc/header.php",
+        "sha256": "11e192b0d5d76b422d502508ca3687cca3278d010968b8ec3761cbde9a7cebd9",
+        "size": 1533
+      },
+      {
+        "path": "themes/guia-sc/index.php",
+        "sha256": "18b89cb26e19c6a171a98b6455b01ad51061a09e63d0ec6bec83f58e42576eb3",
+        "size": 797
+      },
+      {
+        "path": "themes/guia-sc/page.php",
+        "sha256": "bbfaf56f1c685e6ead804dacff409e4e1b2daaf28bc8e72f288f813b5712cc97",
+        "size": 583
+      },
+      {
+        "path": "themes/guia-sc/single-gsc_evento.php",
+        "sha256": "58a1273268dc09ecd442c845b3942a3befc969ce60965c88ad2eec1cf468feca",
+        "size": 1821
+      },
+      {
+        "path": "themes/guia-sc/single-gsc_negocio.php",
+        "sha256": "21a821bdb446ecab5ca813cfc446d9f4c2813b934c855a9759c637612b0e1e2d",
+        "size": 2832
+      },
+      {
+        "path": "themes/guia-sc/style.css",
+        "sha256": "c868c3a3bed55eaba0d7fc5b61c4bed9f4fa801d6348d582026594022d8d1581",
+        "size": 23316
+      },
+      {
+        "path": "themes/guia-sc/taxonomy.php",
+        "sha256": "1a1124c892132565fa8c2207bb9a754f55fc838502a4aae5744af67dfe1c85de",
+        "size": 1219
+      }
+    ]
+  }
+}

@@ -1,0 +1,217 @@
+"""Validação local. Requer Playwright, Chrome e uma instalação WordPress de teste."""
+import os
+import re
+import secrets
+import subprocess
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = ROOT / ".local"
+BASE = os.environ.get("GSC_TEST_URL", "http://127.0.0.1:8188")
+if urlparse(BASE).hostname not in {"127.0.0.1", "localhost"}:
+    raise SystemExit("A validação só pode rodar em uma instalação local.")
+PHP = os.environ.get("GSC_TEST_PHP", "php")
+WP = os.environ.get("GSC_TEST_WP_CLI", str(LOCAL / "wp-cli.phar"))
+WP_ROOT = os.environ.get("GSC_TEST_WP_ROOT", str(LOCAL / "wordpress"))
+CHROME = os.environ.get("GSC_TEST_CHROME")
+SUFFIX = secrets.token_hex(4)
+PASSWORD = secrets.token_urlsafe(24)
+EMAIL = f"owner-{SUFFIX}@guia-sc.test"
+TITLE = f"Oficina de teste {SUFFIX}"
+OUT = LOCAL / "qa"
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def wp(mode, *values):
+    env = dict(os.environ, GSC_TEST_SUFFIX=SUFFIX, GSC_TEST_PASSWORD=PASSWORD)
+    result = subprocess.run(
+        [PHP, WP, f"--path={WP_ROOT}", "eval-file", str(ROOT / "tests/fixtures.php"), mode, *map(str, values)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stdout + result.stderr)
+    print("\n".join(line for line in result.stdout.splitlines() if not line.startswith("RECOVERY:")))
+    return result.stdout
+
+
+def admin_login(page, role):
+    page.goto(BASE + "/wp-login.php")
+    page.locator("#user_login").fill(f"gsc_qa_{role}_{SUFFIX}")
+    page.locator("#user_pass").fill(PASSWORD)
+    page.locator("#wp-submit").click()
+    expect(page).not_to_have_url(re.compile(r"/wp-login\.php"))
+
+
+def ensure_fits(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), page.url
+    assert page.locator("main h1").count() == 1, page.url
+
+
+def main(browser):
+    for width in (320, 390, 430, 1440):
+        page = browser.new_page(viewport={"width": width, "height": 920})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        blocked_resources = []
+        page.on("response", lambda response: blocked_resources.append(response.url) if response.status >= 400 and "/assets/" in response.url else None)
+        for slug in ("", "cadastro/", "entrar/", "mapa/", "agenda/", "fim-de-semana/", "explorar/"):
+            response = page.goto(f"{BASE}/{slug}", wait_until="networkidle")
+            assert response.status == 200, (slug, response.status)
+            ensure_fits(page)
+        page.goto(BASE + "/", wait_until="networkidle")
+        expect(page.locator(".gsc-hero img")).to_have_js_property("complete", True)
+        assert page.locator(".gsc-hero img").evaluate("(img) => img.naturalWidth") > 0
+        if width < 800:
+            toggle = page.get_by_role("button", name="Menu", exact=True)
+            toggle.focus()
+            page.keyboard.press("Enter")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            expect(page.get_by_role("navigation", name="Navegação principal")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(toggle).to_be_focused()
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+        if width in (390, 1440):
+            page.locator(".gsc-hero h1").click()
+            page.screenshot(path=OUT / f"home-{width}.png", full_page=True)
+        assert not errors, errors
+        assert not blocked_resources, blocked_resources
+        page.close()
+        print(f"OK: home, menu e rotas públicas com viewport de {width}px")
+
+    owner = browser.new_page(viewport={"width": 390, "height": 900})
+    anon = browser.new_page(viewport={"width": 1280, "height": 900})
+    mod = browser.new_page(viewport={"width": 1280, "height": 900})
+    owner.goto(BASE + "/cadastro/")
+    expect(owner.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
+    owner.locator('input[name="name"]').fill("Anunciante de teste")
+    owner.locator('input[name="email"]').fill(EMAIL)
+    owner.locator('input[name="password"]').fill(PASSWORD)
+    owner.locator('input[name="password_confirm"]').fill(PASSWORD)
+    owner.locator('input[name="terms"]').check()
+    owner.get_by_role("button", name="Criar conta", exact=True).click()
+    expect(owner).to_have_url(re.compile(r"/painel/"))
+    ensure_fits(owner)
+
+    owner.locator('input[name="title"]').fill(TITLE)
+    owner.locator('select[name="category"]').select_option(label="Casa e serviços")
+    owner.locator('select[name="district"]').select_option(label="Centro")
+    owner.locator('textarea[name="description"]').fill("Serviço local usado para validação.")
+    owner.get_by_text("Completar localização, contatos, fotos e horários").click()
+    owner.locator('select[name="address_mode"]').select_option("address")
+    owner.locator('input[name="address"]').fill("Endereço privado de validação")
+    owner.locator('input[name="cnpj"]').fill("27865757000102")
+    owner.locator('input[name="whatsapp"]').fill("16999990000")
+    owner.locator('input[name="show_whatsapp"]').check()
+    owner.locator('textarea[name="services"]').fill("manutenção de bicicletas")
+    owner.get_by_role("button", name="Enviar para revisão").click()
+    expect(owner.get_by_text("Em revisão · Plano gratuito")).to_be_visible()
+    id = int(parse_qs(urlparse(owner.get_by_role("link", name="Editar perfil").get_attribute("href")).query)["editar"][0])
+    print("OK: cadastro, painel, envio com dados privados e estado pendente")
+
+    anon.goto(BASE + "/explorar/?busca=" + SUFFIX)
+    expect(anon.get_by_text("Nenhum negócio encontrado")).to_be_visible()
+    anon.goto(BASE + f"/painel/?editar={id}")
+    expect(anon).to_have_url(re.compile(r"/entrar/"))
+    expect(anon.locator('input[name="redirect_to"]')).to_have_value(re.compile(r"/painel/"))
+
+    admin_login(mod, "gsc_moderator")
+    mod.goto(BASE + f"/wp-admin/post.php?post={id}&action=edit")
+    mod.locator('input[name="gsc_reason"]').fill("Complementar as informações de atendimento.")
+    mod.get_by_role("button", name="Devolver", exact=True).click()
+    expect(mod).to_have_url(re.compile(r"gsc_review_result=ok"))
+    owner.reload()
+    expect(owner.get_by_text("Ajustes solicitados · Plano gratuito")).to_be_visible()
+    expect(owner.get_by_text("Complementar as informações de atendimento.")).to_be_visible()
+
+    owner.get_by_role("link", name="Editar perfil").click()
+    owner.get_by_role("button", name="Enviar para revisão").click()
+    expect(owner.get_by_text("Em revisão · Plano gratuito")).to_be_visible()
+    mod.goto(BASE + f"/wp-admin/post.php?post={id}&action=edit")
+    mod.get_by_role("button", name="Aprovar e publicar").click()
+    expect(mod).to_have_url(re.compile(r"gsc_review_result=ok"))
+    owner.reload()
+    expect(owner.get_by_text("Publicado · Plano gratuito")).to_be_visible()
+    for width in (320, 390, 430, 1440):
+        owner.set_viewport_size({"width": width, "height": 900})
+        ensure_fits(owner)
+    owner.set_viewport_size({"width": 390, "height": 900})
+    owner.screenshot(path=OUT / "painel-390.png", full_page=True)
+    print("OK: devolução com motivo, reenvio, publicação e painel responsivo")
+
+    anon.goto(BASE + "/explorar/?busca=bicicletas&categoria=casa-e-servicos&bairro=centro")
+    expect(anon.get_by_role("link", name=TITLE).first).to_be_visible()
+    anon.get_by_role("link", name=TITLE).first.click()
+    expect(anon.get_by_role("heading", name=TITLE)).to_be_visible()
+    expect(anon.get_by_role("link", name="WhatsApp")).to_have_attribute("href", "https://wa.me/5516999990000")
+    assert "Endereço privado de validação" not in anon.content()
+    assert "27865757000102" not in anon.content()
+    result = anon.request.get(BASE + f"/wp-json/wp/v2/gsc_negocio/{id}")
+    assert result.ok
+    assert "Endereço privado de validação" not in result.text() and "27865757000102" not in result.text()
+    print("OK: busca por serviço e filtros, perfil, WhatsApp autorizado e REST sem dados privados")
+    wp("listings", id)
+
+    other = browser.new_page()
+    other.goto(BASE + "/entrar/?redirect_to=https://example.test/externo/")
+    other.locator('input[name="email"]').fill(f"gsc_qa_gsc_advertiser_{SUFFIX}@guia-sc.test")
+    other.locator('input[name="password"]').fill(PASSWORD)
+    other.get_by_role("button", name="Entrar", exact=True).click()
+    expect(other).to_have_url(re.compile(r"/painel/"))
+    other.goto(BASE + f"/painel/?editar={id}")
+    assert other.locator('input[name="title"]').count() == 0
+    other.goto(BASE + f"/checkout/?negocio={id}")
+    expect(other.get_by_text("Selecione um negócio publicado")).to_be_visible()
+    result = other.request.get(BASE + "/wp-admin/edit.php?post_type=gsc_negocio")
+    assert result.status == 403
+    print("OK: acesso por registro, checkout protegido e redirecionamento interno")
+
+    anon.goto(BASE + "/recuperar-senha/")
+    anon.locator('input[name="email"]').fill(EMAIL)
+    anon.get_by_role("button", name="Enviar link de recuperação").click()
+    expect(anon.get_by_text("Se houver uma conta")).to_be_visible()
+    recovery = re.search(r"^RECOVERY:(\S+)", wp("recovery"), re.MULTILINE).group(1)
+    assert urlparse(recovery).hostname in {"127.0.0.1", "localhost"}
+    anon.goto(recovery)
+    new_password = secrets.token_urlsafe(24)
+    anon.locator('input[name="password"]').fill(new_password)
+    anon.locator('input[name="password_confirm"]').fill(new_password)
+    anon.get_by_role("button", name="Atualizar senha").click()
+    expect(anon.get_by_text("Senha atualizada.")).to_be_visible()
+    anon.goto(recovery)
+    expect(anon.get_by_text("já foi usado")).to_be_visible()
+    print("OK: recuperação em português e chave de uso único")
+
+    event_id = int(re.search(r"EVENT:(\d+)", wp("event")).group(1))
+    anon.goto(BASE + "/agenda/")
+    expect(anon.get_by_role("link", name=f"Evento QA {SUFFIX}")).to_be_visible()
+    anon.get_by_role("link", name=f"Evento QA {SUFFIX}").click()
+    url = anon.url
+    wp("cancel", event_id)
+    anon.goto(url)
+    expect(anon.get_by_text("Evento cancelado pelo organizador.")).to_be_visible()
+    wp("feed")
+    response = anon.goto(BASE + "/nao-existe-guia-sc/")
+    assert response.status == 404
+    expect(anon.get_by_role("heading", name="Página não encontrada")).to_be_visible()
+    print("OK: agenda, rota de evento cancelado e 404")
+
+
+if __name__ == "__main__":
+    try:
+        wp("prepare")
+        with sync_playwright() as playwright:
+            config = {"headless": True}
+            if CHROME:
+                config["executable_path"] = CHROME
+            browser = playwright.chromium.launch(**config)
+            main(browser)
+    finally:
+        wp("cleanup")
