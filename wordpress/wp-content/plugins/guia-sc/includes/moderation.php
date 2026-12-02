@@ -14,6 +14,7 @@ function gsc_owns(int $id, int $user = 0): bool {
 
 function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
     $profile = gsc_profile($id);
+    $week = gsc_weekly_hours($id);
     ?>
     <fieldset class="gsc-fields">
         <legend>Contatos</legend>
@@ -29,7 +30,20 @@ function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
     <fieldset class="gsc-fields">
         <legend>Detalhes do perfil</legend>
         <label>Serviços <textarea name="services" maxlength="1800" rows="3"><?php echo esc_textarea($profile['services']); ?></textarea></label>
-        <label>Horário de atendimento <input name="hours" maxlength="160" value="<?php echo esc_attr($profile['hours']); ?>"></label>
+        <fieldset class="gsc-fields">
+            <legend>Horários por dia</legend>
+            <p class="gsc-help">Informe os turnos em cada dia ou escreva “Fechado”. Dias em branco ficam fora da lista.</p>
+            <div class="gsc-form-grid">
+                <?php foreach (gsc_weekdays() as $day => $label) : ?>
+                    <label><?php echo esc_html($label); ?>
+                        <input name="gsc_weekly_hours[<?php echo esc_attr($day); ?>]" maxlength="120"
+                            value="<?php echo esc_attr($week[$day] ?? ''); ?>" placeholder="Ex.: 9h às 18h">
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <label>Horário em texto livre (opcional) <input name="hours" maxlength="160" value="<?php echo esc_attr($profile['hours']); ?>"></label>
+            <p class="gsc-help">O texto livre aparece no perfil quando a lista por dia está em branco.</p>
+        </fieldset>
         <label>CNPJ (opcional e privado) <input name="cnpj" autocapitalize="characters" maxlength="18" value="<?php echo esc_attr($profile['cnpj']); ?>"></label>
         <?php if (!$admin) : ?>
             <label>Logo ou foto de capa <input type="file" name="gsc_cover" accept="image/jpeg,image/png,image/webp"></label>
@@ -188,6 +202,7 @@ function gsc_submit_profile(int $user, int $id): string {
     }
     $data['gallery'] = array_values(array_merge($data['gallery'], $media));
     gsc_save_profile($id, $data, $previous);
+    gsc_save_weekly_hours_from_form($id, $_POST);
     gsc_audit($id, 'submitted');
     gsc_metric('anuncio_enviado');
     $person = get_user_by('id', $user);
@@ -364,6 +379,7 @@ add_action('save_post_' . GSC_BUSINESS, static function (int $id): void {
     $old_point = gsc_point(get_post_meta($id, '_gsc_point', true));
     $point = gsc_point(['lat' => gsc_input($_POST, 'gsc_lat'), 'lng' => gsc_input($_POST, 'gsc_lng')]);
     gsc_save_profile($id, $next, $previous);
+    gsc_save_weekly_hours_from_form($id, $_POST);
     gsc_assign_district($id, $next, true);
     if ($next['address'] && ($next['address'] === $previous['address'] || $point !== $old_point)) {
         if ($point) {

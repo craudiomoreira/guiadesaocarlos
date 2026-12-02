@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.4
+Version: 1.0.5
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -272,6 +272,16 @@ h3 { font-size: 1.2rem; }
 .gsc-notice { background: #eee7ff; border-left: 4px solid #694cd6; padding: .9rem 1rem; border-radius: 8px; margin: 0 0 1rem; }
 .gsc-dashboard-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 15px; margin: 1rem 0; }
 .gsc-profile { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px, .48fr); align-items: start; gap: 26px; }
+.gsc-profile-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.gsc-profile-actions__status { flex-basis: 100%; color: var(--gsc-muted); font-size: .87rem; }
+.gsc-profile-actions__status:empty { display: none; }
+.gsc-profile-actions__manual { display: grid; flex-basis: 100%; gap: .3rem; min-width: 0; }
+.gsc-profile-actions__manual input { width: min(100%, 30rem); min-height: 44px; padding: .4rem .6rem; border: 1px solid var(--gsc-line); border-radius: 8px; }
+.gsc-profile-hours { margin: 1rem 0; }
+.gsc-profile-hours dl { margin: .55rem 0 0; }
+.gsc-profile-hours dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .45rem .7rem; padding: .45rem 0; border-top: 1px solid var(--gsc-line); }
+.gsc-profile-hours dt { font-weight: 600; }
+.gsc-profile-hours dd { margin: 0; color: var(--gsc-muted); overflow-wrap: anywhere; }
 .gsc-gallery, .gsc-gallery-edit { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
 .gsc-gallery img, .gsc-gallery-edit img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
 .gsc-gallery-edit .gsc-check { display: grid; }

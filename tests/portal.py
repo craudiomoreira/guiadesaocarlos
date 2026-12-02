@@ -235,6 +235,8 @@ def main(browser):
     owner.locator('input[name="whatsapp"]').fill("16999990000")
     owner.locator('input[name="show_whatsapp"]').check()
     owner.locator('textarea[name="services"]').fill("manutenção de bicicletas")
+    owner.get_by_role("textbox", name="Segunda-feira").fill("Fechado")
+    owner.get_by_role("textbox", name="Quarta-feira").fill("9h às 12h · 14h às 18h")
     owner.get_by_role("button", name="Enviar para revisão").click()
     expect(owner.get_by_text("Em revisão · Plano gratuito")).to_be_visible()
     id = int(parse_qs(urlparse(owner.get_by_role("link", name="Editar perfil").get_attribute("href")).query)["editar"][0])
@@ -258,6 +260,7 @@ def main(browser):
     owner.get_by_role("link", name="Editar perfil").click()
     expect(owner.locator('input[name="district_name"]')).to_have_value("Centro")
     expect(owner.locator('input[name="address_number"]')).to_have_value("1051")
+    expect(owner.get_by_role("textbox", name="Quarta-feira")).to_have_value("9h às 12h · 14h às 18h")
     owner.get_by_role("button", name="Enviar para revisão").click()
     expect(owner.get_by_text("Em revisão · Plano gratuito")).to_be_visible()
     mod.goto(BASE + f"/wp-admin/post.php?post={id}&action=edit")
@@ -276,7 +279,21 @@ def main(browser):
     expect(anon.get_by_role("link", name=TITLE).first).to_be_visible()
     anon.get_by_role("link", name=TITLE).first.click()
     expect(anon.get_by_role("heading", name=TITLE)).to_be_visible()
-    expect(anon.get_by_role("link", name="WhatsApp")).to_have_attribute("href", "https://wa.me/5516999990000")
+    expect(anon.get_by_role("link", name="Falar no WhatsApp")).to_have_attribute("href", "https://wa.me/5516999990000")
+    profile_url = anon.url
+    hours = anon.get_by_role("region", name="Horários de funcionamento")
+    expect(hours.locator("dt")).to_have_text(["Segunda-feira", "Quarta-feira"])
+    expect(hours.locator("dd")).to_have_text(["Fechado", "9h às 12h · 14h às 18h"])
+    expect(anon.get_by_role("link", name="Abrir no Google Maps")).to_have_count(0)
+    whatsapp = anon.get_by_role("link", name="Enviar no WhatsApp").get_attribute("href")
+    assert urlparse(whatsapp).netloc == "wa.me"
+    assert parse_qs(urlparse(whatsapp).query)["text"] == [f"{TITLE} {profile_url}"]
+    anon.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async url => { window.copiedProfile = url; }}
+    })""")
+    anon.get_by_role("button", name="Copiar link").click()
+    expect(anon.get_by_text("Link copiado.", exact=True)).to_be_visible()
+    assert anon.evaluate("window.copiedProfile") == profile_url
     assert "Endereço privado de validação" not in anon.content()
     assert "27865757000102" not in anon.content()
     result = anon.request.get(BASE + f"/wp-json/wp/v2/gsc_negocio/{id}")
@@ -287,6 +304,16 @@ def main(browser):
     assert users.ok and all(user.get("name") != "Anunciante de teste" for user in users.json())
     print("OK: busca por serviço e filtros, perfil, WhatsApp autorizado e REST sem dados privados da conta")
     wp("listings", id)
+    wp("public-listing-address", id)
+    anon.set_viewport_size({"width": 320, "height": 900})
+    anon.reload()
+    ensure_fits(anon)
+    maps = anon.get_by_role("link", name="Abrir no Google Maps").get_attribute("href")
+    assert urlparse(maps).netloc == "www.google.com"
+    maps_query = parse_qs(urlparse(maps).query)
+    assert maps_query["api"] == ["1"] and "Avenida São Carlos, 1051" in maps_query["query"][0]
+    print("OK: horários por dia, cópia, compartilhamento e Maps só com endereço público")
+    anon.set_viewport_size({"width": 1280, "height": 900})
 
     other = browser.new_page()
     other.goto(BASE + "/entrar/?redirect_to=https://example.test/externo/")

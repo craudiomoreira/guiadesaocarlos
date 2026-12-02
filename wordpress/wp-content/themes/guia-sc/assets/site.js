@@ -91,3 +91,43 @@
         notice.hidden = false;
     }
 })();
+
+(() => {
+    const share = document.querySelector('[data-gsc-share]');
+    if (!share) return;
+
+    const data = { title: share.dataset.shareTitle, url: share.dataset.shareUrl };
+    const native = share.querySelector('[data-gsc-share-native]');
+    const copy = share.querySelector('[data-gsc-share-copy]');
+    const manual = share.querySelector('[data-gsc-share-manual]');
+    const status = share.querySelector('[role="status"]');
+
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(data.url);
+            manual.hidden = true;
+            status.textContent = 'Link copiado.';
+        } catch {
+            manual.hidden = false;
+            const input = manual.querySelector('input');
+            input.focus();
+            input.select();
+            status.textContent = 'Copie o link selecionado.';
+        }
+    });
+
+    if (typeof navigator.share === 'function') {
+        native.hidden = false;
+        native.addEventListener('click', async () => {
+            status.textContent = '';
+            try {
+                await navigator.share(data);
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    status.textContent = 'Use o WhatsApp ou copie o link para compartilhar.';
+                }
+            }
+        });
+    }
+})();

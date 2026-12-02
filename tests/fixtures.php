@@ -216,6 +216,21 @@ if ($mode === 'feed') {
     return;
 }
 
+if ($mode === 'public-listing-address') {
+    $id = absint($args[1] ?? 0);
+    gsc_test_check(get_post_type($id) === GSC_BUSINESS && str_contains(get_the_title($id), $suffix), 'Perfil local para validar endereço público');
+    $previous = gsc_profile($id);
+    gsc_save_profile($id, array_replace($previous, ['address_public' => true]), $previous);
+    wp_set_current_user($account('administrator')->ID);
+    $request = new WP_REST_Request('POST', '/wp/v2/gsc_negocio/' . $id);
+    $request->set_param('gsc_weekly_hours', ['mon' => 'Fechado', 'fri' => '9h às 18h']);
+    $request->set_param('gsc_public_whatsapp', '+55 16 99999-0000');
+    $response = rest_do_request($request);
+    gsc_test_check($response->get_status() === 200 && gsc_weekly_hours($id)['fri'] === '9h às 18h'
+        && gsc_public_business($id)['contact']['whatsapp'] === '5516999990000', 'Edição REST autorizada preserva horários e WhatsApp público');
+    return;
+}
+
 if ($mode === 'premium') {
     $admin = $account('administrator');
     $business = wp_insert_post(['post_type' => GSC_BUSINESS, 'post_title' => 'Negócio Premium ' . $suffix,

@@ -204,6 +204,33 @@ function gsc_profile(int $id = 0): array {
     ]);
 }
 
+add_action('rest_api_init', static function (): void {
+    register_rest_field(GSC_BUSINESS, 'gsc_public_whatsapp', [
+        'schema' => [
+            'description' => 'Número publicado para contato por WhatsApp.',
+            'type' => 'string', 'context' => ['edit'], 'maxLength' => 30,
+        ],
+        'get_callback' => static fn (array $object): string =>
+            gsc_public_business((int) $object['id'])['contact']['whatsapp'] ?? '',
+        'update_callback' => static function ($value, WP_Post $post): bool|WP_Error {
+            if (!current_user_can('moderate_gsc_directory') || !current_user_can('edit_post', $post->ID)) {
+                return new WP_Error('gsc_whatsapp_forbidden', 'Esta edição exige acesso de moderador.', ['status' => 403]);
+            }
+            $number = preg_replace('/\D/', '', $value);
+            if ($value !== '' && !preg_match('/^(?:55)?[1-9]\d{9,10}$/D', $number)) {
+                return new WP_Error('gsc_whatsapp_invalid', 'Informe um número com DDD e, se quiser, o código 55.', ['status' => 400]);
+            }
+            $previous = gsc_profile($post->ID);
+            $next = $previous;
+            $next['whatsapp'] = $number;
+            $contacts = array_values(array_diff($previous['public_contacts'], ['whatsapp']));
+            $next['public_contacts'] = $number !== '' ? [...$contacts, 'whatsapp'] : $contacts;
+            gsc_save_profile($post->ID, $next, $previous);
+            return true;
+        },
+    ]);
+});
+
 function gsc_sanitize_profile(array $input, array $previous): array {
     $data = $previous;
     foreach (['address', 'area', 'hours'] as $key) {
