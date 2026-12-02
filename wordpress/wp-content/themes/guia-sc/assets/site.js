@@ -26,7 +26,7 @@
 })();
 
 (() => {
-    const notice = document.querySelector('[data-gsc-home-shortcut]');
+    const notice = document.querySelector('dialog[data-gsc-home-shortcut]');
     const footerLink = document.querySelector('[data-gsc-home-shortcut-link]');
     if (!notice || !footerLink) return;
     if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return;
@@ -43,53 +43,111 @@
     }
     footerLink.hidden = false;
 
-    const toggle = notice.querySelector('.gsc-home-shortcut__toggle');
-    const dismiss = notice.querySelector('.gsc-home-shortcut__dismiss');
+    const primary = notice.querySelector('[data-gsc-shortcut-primary]');
     const steps = document.getElementById('gsc-home-shortcut-steps');
-    const key = 'gsc.home-shortcut.dismissed-until';
+    const key = 'gsc.home-shortcut.seen';
+    const previousKey = 'gsc.home-shortcut.dismissed-until';
+    let installPrompt;
+    let returnFocus;
 
-    function hideForNow() {
+    function remember() {
         try {
-            localStorage.setItem(key, String(Date.now() + 30 * 24 * 60 * 60 * 1000));
+            localStorage.setItem(key, '1');
         } catch {
-            // The controls still work when browser storage is unavailable.
+            // Manual help in the footer works even if storage is unavailable.
         }
     }
 
-    function openSteps(open, focus = false) {
-        notice.hidden = false;
+    function showSteps(open) {
         steps.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        if (open) hideForNow();
-        if (focus) steps.focus();
+        primary.setAttribute('aria-expanded', String(open));
+        if (open) steps.focus();
     }
 
-    toggle.addEventListener('click', () => openSteps(steps.hidden));
-    dismiss.addEventListener('click', () => {
-        hideForNow();
-        steps.hidden = true;
-        toggle.setAttribute('aria-expanded', 'false');
-        notice.hidden = true;
-        document.getElementById('conteudo')?.focus({ preventScroll: true });
+    function open(showInstructions = false) {
+        if (!notice.hasAttribute('open')) {
+            returnFocus = document.activeElement;
+            remember();
+            if (typeof notice.showModal === 'function') notice.showModal();
+            else notice.setAttribute('open', '');
+        }
+        if (showInstructions) showSteps(true);
+        else primary.focus({ preventScroll: true });
+    }
+
+    function reset() {
+        showSteps(false);
+        returnFocus?.focus({ preventScroll: true });
+    }
+
+    function close() {
+        if (!notice.hasAttribute('open')) return;
+        if (typeof notice.close === 'function') {
+            notice.close();
+        } else {
+            notice.removeAttribute('open');
+            reset();
+        }
+    }
+
+    for (const button of notice.querySelectorAll('[data-gsc-shortcut-close]')) {
+        button.addEventListener('click', close);
+    }
+    notice.addEventListener('close', reset);
+
+    if (android) {
+        window.addEventListener('beforeinstallprompt', event => {
+            event.preventDefault();
+            installPrompt = event;
+            primary.textContent = 'Adicionar à tela inicial';
+        });
+        window.addEventListener('appinstalled', () => {
+            remember();
+            installPrompt = null;
+            footerLink.hidden = true;
+            close();
+        });
+    }
+
+    primary.addEventListener('click', async () => {
+        if (!installPrompt) {
+            showSteps(steps.hidden);
+            return;
+        }
+        const prompt = installPrompt;
+        installPrompt = null;
+        primary.textContent = 'Como adicionar';
+        try {
+            await prompt.prompt();
+            const choice = await prompt.userChoice;
+            if (choice.outcome === 'accepted') close();
+        } catch {
+            showSteps(true);
+        }
     });
 
     if (document.body.classList.contains('home')) {
         footerLink.addEventListener('click', event => {
             event.preventDefault();
-            openSteps(true, true);
+            open(true);
         });
         if (location.hash === '#atalho-guia') {
             history.replaceState(history.state, '', location.pathname + location.search);
-            openSteps(true, true);
+            open(true);
             return;
         }
     }
 
-    try {
-        notice.hidden = Number(localStorage.getItem(key)) > Date.now();
-    } catch {
-        notice.hidden = false;
+    function inviteFirstVisit() {
+        if (document.hidden) return;
+        try {
+            if (!localStorage.getItem(key) && !localStorage.getItem(previousKey)) open();
+        } catch {
+            // Rely on the footer when a visit preference cannot be saved.
+        }
     }
+    setTimeout(inviteFirstVisit, 850);
+    document.addEventListener('visibilitychange', inviteFirstVisit);
 })();
 
 (() => {

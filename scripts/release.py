@@ -9,7 +9,7 @@ WP_CONTENT = ROOT / "wordpress/wp-content"
 OUTPUT = ROOT / ".local/release"
 MANIFEST = ROOT / "wordpress/manifest.json"
 COMPONENTS = ("plugins/guia-sc", "plugins/guia-sc-agenda", "plugins/guia-sc-premium", "themes/guia-sc")
-EXTENSIONS = {".php", ".css", ".js", ".webp", ".jpg"}
+EXTENSIONS = {".php", ".css", ".js", ".webp", ".jpg", ".json", ".png"}
 
 
 def sha(data):

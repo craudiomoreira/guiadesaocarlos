@@ -134,12 +134,22 @@
   },
   "themes/guia-sc": {
     "package": "themes-guia-sc.zip",
-    "sha256": "1ab8d5ccbc02172267d02548fa979b8bb2c941206dcd9dcc60cde36e3fc9e272",
+    "sha256": "6e6144dca73271ce348b95245ca811f1283ca919888e404d4a5417bc3b8a70ca",
     "files": [
       {
         "path": "themes/guia-sc/404.php",
         "sha256": "9ece6e0ee10d09df77380ccc9ddf170139f77f3fb876959538390c61a7fd1e08",
         "size": 511
+      },
+      {
+        "path": "themes/guia-sc/assets/icons/guia-192.png",
+        "sha256": "2fd5010b5cbe15fcf8f7b671fc0c99affcba4bb892115200cf1088f9109ffcf1",
+        "size": 11401
+      },
+      {
+        "path": "themes/guia-sc/assets/icons/guia-512.png",
+        "sha256": "86deacb1664f8d719c99aa433702045c9e7e529df76f21ce01e5ef3f21bf5a1b",
+        "size": 61505
       },
       {
         "path": "themes/guia-sc/assets/images/catedral.webp",
@@ -152,9 +162,14 @@
         "size": 249274
       },
       {
+        "path": "themes/guia-sc/assets/manifest.json",
+        "sha256": "22724bf8c357c29acce546bb4071751b5db1e932ee27b585420f63ae20544c7a",
+        "size": 503
+      },
+      {
         "path": "themes/guia-sc/assets/site.js",
-        "sha256": "ccb5166fa4e69844e374949f16d494d26bb83110729e1474573406c94904b22e",
-        "size": 4731
+        "sha256": "4c836fc9fd2e11da2e15d996374c88fccf30244a4b398b3daa41f62a93b94f45",
+        "size": 6400
       },
       {
         "path": "themes/guia-sc/footer.php",
@@ -173,8 +188,8 @@
       },
       {
         "path": "themes/guia-sc/header.php",
-        "sha256": "6702280ab1cc9aa0104bee4afda8c139fbbd04d1d5135c9bb0e369a08c79bcd6",
-        "size": 4083
+        "sha256": "06fce2863a94ce2672df877be2f19ed19817024c37b7a900e2e20edd91d846a6",
+        "size": 4904
       },
       {
         "path": "themes/guia-sc/index.php",
@@ -203,8 +218,8 @@
       },
       {
         "path": "themes/guia-sc/style.css",
-        "sha256": "c86c0c247cb856ab7fbb59b017f5f8197b2e8462e784559e870a54ce8708d7e5",
-        "size": 25675
+        "sha256": "c362768010c832217fe9f07492398dfe7694c4f9f999197d58d397355fb07f7d",
+        "size": 26187
       },
       {
         "path": "themes/guia-sc/taxonomy.php",

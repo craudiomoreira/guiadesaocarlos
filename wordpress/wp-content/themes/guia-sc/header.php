@@ -3,6 +3,10 @@
 <head>
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="manifest" href="<?php echo esc_url(get_theme_file_uri('assets/manifest.json')); ?>">
+    <?php if (!get_site_icon_url()) : ?>
+        <link rel="apple-touch-icon" href="<?php echo esc_url(get_theme_file_uri('assets/icons/guia-192.png')); ?>">
+    <?php endif; ?>
     <?php wp_head(); ?>
 </head>
 <body <?php body_class(); ?>>
@@ -25,13 +29,18 @@
         </div>
     </header>
     <?php if (!is_page(['cadastro', 'entrar', 'recuperar-senha', 'painel', 'checkout'])) : ?>
-    <aside id="atalho-guia" class="gsc-home-shortcut" aria-label="Atalho para o Guia" data-gsc-home-shortcut hidden>
+    <dialog id="atalho-guia" class="gsc-home-shortcut" aria-labelledby="gsc-shortcut-title" aria-describedby="gsc-shortcut-description" data-gsc-home-shortcut>
+        <button type="button" class="gsc-home-shortcut__close" data-gsc-shortcut-close aria-label="Fechar">×</button>
         <div class="gsc-home-shortcut__summary">
-            <p><strong>Guia na sua tela inicial</strong></p>
-            <div class="gsc-home-shortcut__actions">
-                <button class="gsc-home-shortcut__toggle" type="button" aria-controls="gsc-home-shortcut-steps" aria-expanded="false">Como adicionar</button>
-                <button class="gsc-home-shortcut__dismiss" type="button">Agora não</button>
+            <img src="<?php echo esc_url(get_theme_file_uri('assets/icons/guia-192.png')); ?>" width="48" height="48" alt="" decoding="async" loading="lazy">
+            <div>
+                <h2 id="gsc-shortcut-title">Guia na sua tela inicial</h2>
+                <p id="gsc-shortcut-description">Adicione um atalho para abrir o Guia de São Carlos com um toque.</p>
             </div>
+        </div>
+        <div class="gsc-home-shortcut__actions">
+            <button class="gsc-button" data-gsc-shortcut-primary type="button" aria-controls="gsc-home-shortcut-steps" aria-expanded="false">Como adicionar</button>
+            <button class="gsc-button gsc-button--outline" data-gsc-shortcut-close type="button">Não mostrar novamente</button>
         </div>
         <div id="gsc-home-shortcut-steps" class="gsc-home-shortcut__steps" tabindex="-1" hidden>
             <?php if (!is_front_page()) : ?>
@@ -42,8 +51,8 @@
                 <strong>Android · Chrome</strong>
                 <ol>
                     <li>Toque no menu de três pontos do Chrome.</li>
-                    <li>Toque em <strong>Instalar e criar atalho</strong> e depois em <strong>Criar atalho</strong>. Em algumas versões aparece <strong>Adicionar à tela inicial</strong>.</li>
-                    <li>Confirme em <strong>Adicionar</strong>.</li>
+                    <li>Toque em <strong>Instalar e criar atalho</strong> e escolha <strong>Instalar</strong> ou <strong>Criar atalho</strong>. Em algumas versões aparece <strong>Adicionar à tela inicial</strong>.</li>
+                    <li>Confirme a escolha no celular.</li>
                 </ol>
             </div>
             <div data-gsc-shortcut-os="ios" hidden>
@@ -62,6 +71,6 @@
                 </ol>
             </div>
         </div>
-    </aside>
+    </dialog>
     <?php endif; ?>
 <main id="conteudo" tabindex="-1">

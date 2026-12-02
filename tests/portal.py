@@ -61,7 +61,7 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
         context = browser.new_context(**devices[device])
         page = context.new_page()
         page.goto(explore, wait_until="domcontentloaded")
-        notice = page.get_by_role("complementary", name="Atalho para o Guia", include_hidden=True)
+        notice = page.get_by_role("dialog", name="Guia na sua tela inicial", include_hidden=True)
         expect(notice).to_be_visible()
         page.get_by_role("button", name="Como adicionar").click()
         expect(page.get_by_text(instruction, exact=True)).to_be_visible()
@@ -71,9 +71,10 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
         page.get_by_role("link", name="Abrir a página inicial do Guia").click()
         expect(page).to_have_url(home)
         expect(page.get_by_text(instruction, exact=True)).to_be_visible()
-        page.get_by_role("button", name="Agora não").click()
+        page.get_by_role("button", name="Não mostrar novamente").click()
         expect(notice).to_be_hidden()
         page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(1000)
         expect(notice).to_be_hidden()
         page.get_by_role("link", name="Adicionar Guia à tela inicial").click()
         expect(page.get_by_text(instruction, exact=True)).to_be_visible()
@@ -82,6 +83,24 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
         page.goto(login, wait_until="domcontentloaded")
         expect(notice).to_have_count(0)
         context.close()
+
+    context = browser.new_context(**devices["Pixel 7"])
+    page = context.new_page()
+    page.goto(home, wait_until="domcontentloaded")
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.evaluate("""() => {
+        const event = new Event('beforeinstallprompt', { cancelable: true });
+        event.prompt = async () => { window.installRequested = true; };
+        event.userChoice = Promise.resolve({ outcome: 'accepted' });
+        window.dispatchEvent(event);
+    }""")
+    page.get_by_role("button", name="Adicionar à tela inicial", exact=True).click()
+    expect(page.locator("[data-gsc-home-shortcut]")).to_be_hidden()
+    assert page.evaluate("window.installRequested") is True
+    manifest = page.request.get(page.locator('link[rel="manifest"]').get_attribute("href"))
+    assert manifest.ok and manifest.json()["display"] == "standalone"
+    assert [icon["sizes"] for icon in manifest.json()["icons"]] == ["192x192", "512x512"]
+    context.close()
 
     context = browser.new_context(**devices["iPhone 13"])
     context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
@@ -96,7 +115,7 @@ def check_mobile_shortcut(browser, devices, home, explore, login):
     expect(page.locator("[data-gsc-home-shortcut]")).to_be_hidden()
     expect(page.locator("[data-gsc-home-shortcut-link]")).to_be_hidden()
     page.close()
-    print("OK: aviso por sistema, instruções, dispensa persistente, rodapé e modo independente")
+    print("OK: pop-up na primeira visita, instruções, confirmação simulada, dispensa e modo independente")
 
 
 def check_premium(browser):
