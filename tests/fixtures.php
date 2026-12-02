@@ -40,6 +40,13 @@ if ($mode === 'restore-links') {
 }
 
 if ($mode === 'prepare') {
+    set_transient('gsc_cep_13560010', [
+        'street' => 'Avenida São Carlos', 'district' => 'Centro', 'city' => 'São Carlos', 'state' => 'SP',
+    ], HOUR_IN_SECONDS);
+    set_transient('gsc_cep_01001000', new WP_Error('gsc_cep_outside', 'Esse CEP não pertence ao município de São Carlos, SP.', ['status' => 422]), HOUR_IN_SECONDS);
+    set_transient('gsc_cep_13576970', [
+        'street' => '', 'district' => '', 'city' => 'São Carlos', 'state' => 'SP',
+    ], HOUR_IN_SECONDS);
     foreach (['signup', 'login', 'recover', 'reset'] as $purpose) {
         $key = 'gsc_rl_' . substr(hash_hmac('sha256', $purpose . '|127.0.0.1', wp_salt('nonce')), 0, 32);
         delete_transient($key);
@@ -73,7 +80,16 @@ if ($mode === 'listings') {
     gsc_test_check($listing && $listing->post_type === GSC_BUSINESS && str_contains($listing->post_title, $suffix), 'Anúncio de teste identificado');
     $profile = gsc_profile($id);
     $public = gsc_public_business($id);
+    gsc_test_check($profile['address_parts']['cep'] === '13560010' && $profile['address_parts']['number'] === '1051'
+        && has_term('centro', GSC_DISTRICT, $id), 'Endereço dividido e bairro do CEP persistidos');
     gsc_test_check($profile['cnpj'] === '27865757000102' && !$public['address'] && !$public['point'], 'Endereço e CNPJ preservados como privados');
+    $old = array_replace(gsc_profile(), ['address' => 'Rua anterior, 20', 'address_mode' => 'address']);
+    $same = gsc_address_details(['address_mode' => 'address', 'address_cep' => '', 'address_number' => ''], $old);
+    gsc_test_check($same['address'] === $old['address'], 'Endereço antigo preservado ao editar outros campos');
+    $manual = gsc_address_details(['address_mode' => 'address', 'address_cep' => '13576970', 'address_street' => 'Rua preenchida pelo anunciante', 'address_number' => 's/n'], gsc_profile());
+    gsc_test_check(is_array($manual) && $manual['address_parts']['number'] === 's/n', 'CEP genérico aceita endereço manual');
+    $outside = gsc_address_details(['address_mode' => 'address', 'address_cep' => '01001000', 'address_street' => 'Praça da Sé', 'address_number' => '10'], gsc_profile());
+    gsc_test_check(is_wp_error($outside) && $outside->get_error_code() === 'cep-fora', 'CEP de outro município recusado no servidor');
     $other = $account(GSC_ADVERTISER);
     gsc_test_check(gsc_owns($id, (int) $listing->post_author) && !gsc_owns($id, $other->ID), 'Propriedade verificada por registro');
     update_post_meta($id, '_gsc_point', ['lat' => -22.021, 'lng' => -47.893]);

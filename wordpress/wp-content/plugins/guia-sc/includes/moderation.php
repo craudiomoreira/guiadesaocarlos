@@ -16,15 +16,7 @@ function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
     $profile = gsc_profile($id);
     ?>
     <fieldset class="gsc-fields">
-        <legend>Localização e contato</legend>
-        <label>Tipo de atendimento <select name="address_mode">
-            <option value="area" <?php selected($profile['address_mode'], 'area'); ?>>Área de atendimento</option>
-            <option value="address" <?php selected($profile['address_mode'], 'address'); ?>>Endereço fixo</option>
-        </select></label>
-        <label>Área de atendimento pública <input name="area" placeholder="Ex.: São Carlos e região" maxlength="120" value="<?php echo esc_attr($profile['area']); ?>"></label>
-        <label>Endereço completo <input name="address" autocomplete="street-address" maxlength="200" value="<?php echo esc_attr($profile['address']); ?>"></label>
-        <label class="gsc-check"><input type="checkbox" name="address_public" <?php checked($profile['address_public']); ?>> Exibir endereço no perfil</label>
-        <label class="gsc-check"><input type="checkbox" name="map_public" <?php checked($profile['map_public']); ?>> Autorizar o ponto exato no mapa público</label>
+        <legend>Contatos</legend>
         <div class="gsc-form-grid">
         <?php foreach (['whatsapp' => 'WhatsApp', 'phone' => 'Telefone', 'website' => 'Site', 'instagram' => 'Instagram'] as $key => $label) : ?>
             <div>
@@ -142,9 +134,13 @@ function gsc_submit_profile(int $user, int $id): string {
         return 'duplicado';
     }
     $previous = gsc_profile($id);
-    $data = gsc_sanitize_profile($_POST, $previous);
-    if (mb_strlen($data['address']) > 200 || mb_strlen($data['area']) > 120 || mb_strlen($data['hours']) > 160
-        || mb_strlen($data['services']) > 1800 || ($data['address_mode'] === 'address' && $data['address'] === '')
+    $location = gsc_address_details($_POST, $previous);
+    if (is_wp_error($location)) {
+        return $location->get_error_code();
+    }
+    $data = array_replace(gsc_sanitize_profile($_POST, $previous), $location);
+    if (mb_strlen($data['area']) > 120 || mb_strlen($data['hours']) > 160
+        || mb_strlen($data['services']) > 1800
         || ($data['cnpj'] !== '' && !preg_match('/^[0-9A-Z]{12}[0-9]{2}$/D', $data['cnpj']))) {
         return 'dados';
     }
@@ -182,7 +178,7 @@ function gsc_submit_profile(int $user, int $id): string {
         return 'dados';
     }
     wp_set_object_terms($id, [$category], GSC_CATEGORY);
-    wp_set_object_terms($id, $district ? [$district] : [], GSC_DISTRICT);
+    gsc_assign_district($id, $data);
     if (!empty($_POST['remove_cover'])) {
         delete_post_thumbnail($id);
     }
@@ -236,7 +232,6 @@ add_filter('wp_insert_post_data', static function (array $data, array $requested
 function gsc_listing_form(int $id = 0): void {
     $item = $id ? get_post($id) : null;
     $category = $id ? wp_get_object_terms($id, GSC_CATEGORY, ['fields' => 'ids']) : [];
-    $district = $id ? wp_get_object_terms($id, GSC_DISTRICT, ['fields' => 'ids']) : [];
     ?>
     <section class="gsc-panel">
         <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
@@ -246,18 +241,15 @@ function gsc_listing_form(int $id = 0): void {
             <input type="hidden" name="listing" value="<?php echo esc_attr($id); ?>">
             <?php wp_nonce_field('gsc_submit_profile_' . $id); ?>
             <label>Nome do negócio ou serviço <input name="title" required maxlength="100" value="<?php echo esc_attr($item->post_title ?? ''); ?>"></label>
-            <div class="gsc-form-grid">
-            <?php foreach (['category' => [GSC_CATEGORY, 'Categoria', $category], 'district' => [GSC_DISTRICT, 'Bairro (opcional)', $district]] as $field => [$taxonomy, $label, $selected]) : ?>
-                <label><?php echo esc_html($label); ?> <select name="<?php echo esc_attr($field); ?>" <?php echo $field === 'category' ? 'required' : ''; ?>>
-                    <option value="">Selecione</option>
-                    <?php foreach (gsc_terms($taxonomy) as $term) : ?>
-                        <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected($term->term_id, is_array($selected) ? ($selected[0] ?? 0) : 0); ?>><?php echo esc_html($term->name); ?></option>
-                    <?php endforeach; ?>
-                </select></label>
-            <?php endforeach; ?>
-            </div>
+            <label>Categoria <select name="category" required>
+                <option value="">Selecione</option>
+                <?php foreach (gsc_terms(GSC_CATEGORY) as $term) : ?>
+                    <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected($term->term_id, is_array($category) ? ($category[0] ?? 0) : 0); ?>><?php echo esc_html($term->name); ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <?php gsc_location_form($id); ?>
             <label>Descrição pública <textarea name="description" maxlength="2500" rows="4"><?php echo esc_textarea($item->post_content ?? ''); ?></textarea></label>
-            <details <?php echo $id ? 'open' : ''; ?>><summary>Completar localização, contatos, fotos e horários</summary><?php gsc_profile_form_fields($id); ?></details>
+            <details <?php echo $id ? 'open' : ''; ?>><summary>Completar contatos, fotos e horários</summary><?php gsc_profile_form_fields($id); ?></details>
             <button class="gsc-button" type="submit">Enviar para revisão</button>
         </form>
     </section>
@@ -277,6 +269,8 @@ add_shortcode('gsc_dashboard', static function (): string {
     ob_start();
     gsc_request_notice([
         'dados' => 'Confira os campos do perfil, incluindo a categoria e o endereço quando aplicável.',
+        'endereco' => 'Confira o CEP, a rua e o número do endereço. Se o local não tem número, use s/n.',
+        'cep-fora' => 'Use um CEP do município de São Carlos, SP, ou selecione área de atendimento.',
         'duplicado' => 'Já existe um negócio com esse nome na sua conta.',
         'midia' => 'Confira o formato, tamanho e quantidade das imagens.',
         'enviado' => 'Perfil enviado para revisão. Acompanhe o status neste painel.',
@@ -335,6 +329,7 @@ add_shortcode('gsc_dashboard', static function (): string {
 });
 
 add_action('add_meta_boxes_' . GSC_BUSINESS, static function (): void {
+    remove_meta_box(GSC_DISTRICT . 'div', GSC_BUSINESS, 'side');
     add_meta_box('gsc-profile', 'Dados do negócio', 'gsc_admin_profile', GSC_BUSINESS, 'normal');
     add_meta_box('gsc-review', 'Revisão e titularidade', 'gsc_review_box', GSC_BUSINESS, 'normal');
 });
@@ -344,6 +339,7 @@ function gsc_admin_profile(WP_Post $post): void {
         return;
     }
     wp_nonce_field('gsc_admin_profile_' . $post->ID, 'gsc_profile_nonce');
+    gsc_location_form($post->ID);
     gsc_profile_form_fields($post->ID, true);
     $point = gsc_point(get_post_meta($post->ID, '_gsc_point', true));
     ?>
@@ -359,10 +355,16 @@ add_action('save_post_' . GSC_BUSINESS, static function (int $id): void {
         return;
     }
     $previous = gsc_profile($id);
-    $next = gsc_sanitize_profile($_POST, $previous);
+    $location = gsc_address_details($_POST, $previous);
+    if (is_wp_error($location)) {
+        set_transient('gsc_location_error_' . get_current_user_id(), 1, MINUTE_IN_SECONDS);
+        return;
+    }
+    $next = array_replace(gsc_sanitize_profile($_POST, $previous), $location);
     $old_point = gsc_point(get_post_meta($id, '_gsc_point', true));
     $point = gsc_point(['lat' => gsc_input($_POST, 'gsc_lat'), 'lng' => gsc_input($_POST, 'gsc_lng')]);
     gsc_save_profile($id, $next, $previous);
+    gsc_assign_district($id, $next, true);
     if ($next['address'] && ($next['address'] === $previous['address'] || $point !== $old_point)) {
         if ($point) {
             update_post_meta($id, '_gsc_point', $point);
@@ -468,6 +470,11 @@ add_action('admin_post_gsc_review', static function (): void {
 });
 
 add_action('admin_notices', static function (): void {
+    $location_key = 'gsc_location_error_' . get_current_user_id();
+    if (get_transient($location_key)) {
+        delete_transient($location_key);
+        echo '<div class="notice notice-warning"><p>A localização anterior foi preservada. Confira a rua, o número e o CEP de São Carlos.</p></div>';
+    }
     $result = gsc_input($_GET, 'gsc_review_result');
     if (in_array($result, ['ok', 'erro'], true)) {
         printf('<div class="notice notice-%s"><p>%s</p></div>', $result === 'ok' ? 'success' : 'warning',

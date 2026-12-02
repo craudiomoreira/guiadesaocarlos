@@ -1,8 +1,13 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "98ce0dc8262098a574de1ac85cc8dd403a6b40c803ee017537fdd69208542f71",
+    "sha256": "a95b5f74bb446f74cac71366b84831599e4ac7cb8af115907abdeb1329ed7f5e",
     "files": [
+      {
+        "path": "plugins/guia-sc/assets/address.js",
+        "sha256": "04a8c91a20a4535c4b7651078744efeb95d40ef223705d87b52f839c1ea7edb8",
+        "size": 5229
+      },
       {
         "path": "plugins/guia-sc/assets/map.js",
         "sha256": "5ce876cd93e41cae0b0afbd066cd2d9f79101ebf51e6244748521d999b3b760e",
@@ -14,14 +19,24 @@
         "size": 4318
       },
       {
+        "path": "plugins/guia-sc/data/districts.php",
+        "sha256": "8def77cc34a0e4d5dac83fd76da9c9d5f02ebb5face68114475e2e9a5a4d852f",
+        "size": 5832
+      },
+      {
         "path": "plugins/guia-sc/guia-sc.php",
-        "sha256": "a6f861b8fe1ea29f600136f578e41cb1d39bf687933d4f6114fbc4a2cd49bfb0",
-        "size": 590
+        "sha256": "11f6cfa83211b19dfb7be045e31090995976283a1e2412574ed91c556c3bbfc8",
+        "size": 601
       },
       {
         "path": "plugins/guia-sc/includes/accounts.php",
         "sha256": "d43848db0a58240ae71cadd9db2ed5879c73506360ada78ebd403af8201a61ef",
         "size": 19842
+      },
+      {
+        "path": "plugins/guia-sc/includes/address.php",
+        "sha256": "4a38755249a171d9a39b1591c1f68801ce0b70bba9c337bfe77aef0ad6de2d5d",
+        "size": 12109
       },
       {
         "path": "plugins/guia-sc/includes/core.php",
@@ -30,13 +45,13 @@
       },
       {
         "path": "plugins/guia-sc/includes/directory.php",
-        "sha256": "d026f5ed53b6e4f3e2d99dae71e4ee232b54a642fb74e621cfd51da4effa8bab",
-        "size": 15408
+        "sha256": "e267b1b255cbb3d1df038045b4ad1e864ed58c74ba072b6b4b4a2207655b287f",
+        "size": 15579
       },
       {
         "path": "plugins/guia-sc/includes/geo.php",
-        "sha256": "9bdaf3fb15c87e30d5fc5dc15ef3bf99225ecfe7b87ad31b86f49a90ff67a7c0",
-        "size": 6436
+        "sha256": "7c4130078415d27724f3d6d1f2bb72b337afd6dc1f1dd55d58cb9c2dafeb087b",
+        "size": 6602
       },
       {
         "path": "plugins/guia-sc/includes/metrics.php",
@@ -45,8 +60,8 @@
       },
       {
         "path": "plugins/guia-sc/includes/moderation.php",
-        "sha256": "fd8d2e84a3ccacfd23f21db356187afe5f1d52826eae3840949d8c4f618361b6",
-        "size": 26429
+        "sha256": "88a0a7305a12df34c34bfdd569f3623db0af2487cafad550e67ffbc695f9ef5d",
+        "size": 25885
       },
       {
         "path": "plugins/guia-sc/includes/notifications.php",

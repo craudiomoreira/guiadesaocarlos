@@ -166,8 +166,9 @@ function gsc_search_form(array $filters = [], string $class = ''): void {
         <label class="gsc-search__term"><span>O que você procura?</span><input type="search" name="busca" maxlength="100" placeholder="Ex.: café, oficina" value="<?php echo esc_attr($filters['text']); ?>"></label>
         <?php foreach (['category' => [GSC_CATEGORY, 'categoria', 'Categoria', 'Todas'], 'district' => [GSC_DISTRICT, 'bairro', 'Bairro', 'Todos']] as $key => [$taxonomy, $name, $label, $all]) : ?>
             <label><span><?php echo esc_html($label); ?></span><select name="<?php echo esc_attr($name); ?>"><option value=""><?php echo esc_html($all); ?></option>
-                <?php foreach (gsc_terms($taxonomy) as $term) : ?>
-                    <option value="<?php echo esc_attr($term->slug); ?>" <?php selected($term->slug, $filters[$key]); ?>><?php echo esc_html($term->name); ?></option>
+                <?php $options = $taxonomy === GSC_DISTRICT ? gsc_district_options() : array_column(gsc_terms($taxonomy), 'name', 'slug');
+                foreach ($options as $slug => $option) : ?>
+                    <option value="<?php echo esc_attr($slug); ?>" <?php selected($slug, $filters[$key]); ?>><?php echo esc_html($option); ?></option>
                 <?php endforeach; ?>
             </select></label>
         <?php endforeach; ?>
@@ -197,6 +198,7 @@ function gsc_public_business(int $id): array {
 function gsc_profile(int $id = 0): array {
     return wp_parse_args($id ? (array) get_post_meta($id, '_gsc_profile', true) : [], [
         'address_mode' => 'area', 'address' => '', 'area' => '', 'address_public' => false, 'map_public' => false,
+        'address_parts' => [], 'district_input' => '',
         'phone' => '', 'whatsapp' => '', 'website' => '', 'instagram' => '', 'public_contacts' => [],
         'services' => '', 'hours' => '', 'cnpj' => '', 'gallery' => [],
     ]);

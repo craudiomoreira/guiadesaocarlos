@@ -63,8 +63,11 @@ function gsc_geocode(int $id): bool {
         if ($reserved !== 1) {
             return false;
         }
+        $lookup = $profile['address_parts']
+            ? gsc_format_address($profile['address_parts'], $profile['district_input'], true)
+            : $address . ', São Carlos, SP';
         $url = add_query_arg([
-            'q' => $address . ', São Carlos, SP, Brasil', 'format' => 'jsonv2', 'limit' => 1,
+            'q' => $lookup . ', Brasil', 'format' => 'jsonv2', 'limit' => 1,
             'countrycodes' => 'br', 'viewbox' => '-48.25,-21.65,-47.55,-22.25', 'bounded' => 1,
         ], 'https://nominatim.openstreetmap.org/search');
         $answer = wp_remote_get($url, [
