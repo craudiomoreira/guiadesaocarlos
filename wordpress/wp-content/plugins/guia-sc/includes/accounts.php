@@ -101,7 +101,26 @@ function gsc_create_advertiser(string $email, string $name, string $password, bo
 }
 
 function gsc_welcome_advertiser(string $email, string $dispatch = ''): string {
-    return gsc_mail('transactional', $email, 'Sua conta no Guia de São Carlos', 'Sua conta foi criada. Acesse o painel para cadastrar seu negócio.' . "\n\n" . gsc_route('painel'), dispatch: $dispatch);
+    $panel_url = gsc_route('painel');
+    $user = get_user_by('email', $email);
+    $name = $user ? sanitize_text_field($user->display_name) : '';
+    $first_name = preg_split('/\s+/u', $name, 2)[0] ?? '';
+    $greeting = $first_name !== '' ? 'Olá, ' . $first_name . '!' : 'Olá!';
+    $intro = 'Agora você pode cadastrar seu negócio ou serviço e acompanhar o perfil pelo painel do anunciante.';
+    $steps = [
+        'Cadastre seu negócio' => 'Informe o nome, a categoria e os dados que você quer exibir no perfil.',
+        'Envie para revisão' => 'Depois da aprovação, seu perfil fica disponível na busca do Guia.',
+    ];
+    $message = $greeting . "\n\n" . $intro;
+    foreach ($steps as $title => $description) {
+        $message .= "\n\n" . $title . "\n" . $description;
+    }
+    $message .= "\n\nAbrir meu painel\n" . $panel_url . "\n\nEquipe do Guia de São Carlos";
+
+    ob_start();
+    require dirname(__DIR__) . '/templates/welcome-email.php';
+    $html = (string) ob_get_clean();
+    return gsc_mail('transactional', $email, 'Sua conta no Guia de São Carlos', $message, dispatch: $dispatch, html: $html);
 }
 
 function gsc_open_session(int $id): void {

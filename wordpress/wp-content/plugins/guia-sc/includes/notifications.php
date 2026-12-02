@@ -115,7 +115,22 @@ function gsc_mail_report_request(): void {
     gsc_redirect(gsc_mail_report_url());
 }
 
-function gsc_mail(string $kind, string $email, string $subject, string $message, int $campaign = 0, int $contact = 0, string $dispatch = ''): string {
+function gsc_send_wp_mail(string $email, string $subject, string $message, ?string $html): bool {
+    if ($html === null) {
+        return wp_mail($email, $subject, $message);
+    }
+    $alternative = static function (\PHPMailer\PHPMailer\PHPMailer $mailer) use ($message): void {
+        $mailer->AltBody = $message;
+    };
+    add_action('phpmailer_init', $alternative, 20);
+    try {
+        return wp_mail($email, $subject, $html, ['Content-Type: text/html; charset=UTF-8']);
+    } finally {
+        remove_action('phpmailer_init', $alternative, 20);
+    }
+}
+
+function gsc_mail(string $kind, string $email, string $subject, string $message, int $campaign = 0, int $contact = 0, string $dispatch = '', ?string $html = null): string {
     global $wpdb;
     if (!is_email($email)) {
         return 'failed';
@@ -133,11 +148,11 @@ function gsc_mail(string $kind, string $email, string $subject, string $message,
     }
     $evidence = '';
     if (in_array($kind, ['transactional', 'consent'], true) && gsc_gmail_selected()) {
-        $result = gsc_gmail_send($email, $subject, $message, html: false);
+        $result = gsc_gmail_send($email, $subject, $html ?? $message, plain: $message, html: $html !== null);
         $status = is_wp_error($result) ? 'failed' : 'transport_accepted';
         $evidence = is_wp_error($result) ? $result->get_error_code() : 'Gmail ' . $result;
     } else {
-        $sent = wp_mail($email, $subject, $message);
+        $sent = gsc_send_wp_mail($email, $subject, $message, $html);
         $status = $sent ? (gsc_integration('GSC_SMTP_HOST') ? 'smtp_accepted' : 'transport_accepted') : 'failed';
     }
     $wpdb->update($table, ['status' => $status, 'updated_at' => time(), 'evidence' => $evidence], ['dispatch_key' => $key]);
