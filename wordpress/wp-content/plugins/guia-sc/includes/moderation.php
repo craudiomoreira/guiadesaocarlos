@@ -293,7 +293,7 @@ add_shortcode('gsc_dashboard', static function (): string {
         'acesso' => 'Este perfil não está disponível para edição.',
         'ocupado' => 'Um envio já está em andamento. Aguarde e tente novamente.',
         'conta' => 'Conta atualizada.',
-        'google' => 'Não foi possível vincular o Google. Use o mesmo e-mail da sua conta.',
+        'google' => 'Não foi possível vincular o Google. Use o mesmo e-mail da sua conta de anunciante.',
     ]);
     ?>
     <h2>Seus negócios</h2>
@@ -335,7 +335,7 @@ add_shortcode('gsc_dashboard', static function (): string {
             <button class="gsc-button gsc-button--outline" type="submit">Salvar nome</button>
         </form>
         <div class="gsc-actions">
-            <?php if (gsc_google_configured()) : ?><a href="<?php echo esc_url(gsc_google_url(gsc_route('painel'), true)); ?>">Vincular conta Google</a><?php endif; ?>
+            <?php if (gsc_google_configured() && gsc_google_advertiser(get_current_user_id())) : ?><a href="<?php echo esc_url(gsc_google_url(gsc_route('painel'), true)); ?>">Vincular conta Google</a><?php endif; ?>
             <a href="<?php echo esc_url(wp_logout_url(home_url('/'))); ?>">Sair</a>
         </div>
     </section>

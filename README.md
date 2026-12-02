@@ -38,6 +38,7 @@ Variáveis opcionais de teste incluem GSC_TEST_URL, GSC_TEST_PHP e GSC_TEST_WP_C
 ## Material de operação
 
 - [Configuração e rotinas editoriais](docs/operacao.md)
+- [Login com Google e Gmail transacional](docs/google.md)
 - [Deploy e rollback](docs/deploy.md)
 - [Verificação e cenários de teste](docs/testes.md)
 - [Créditos das imagens](docs/creditos.md)

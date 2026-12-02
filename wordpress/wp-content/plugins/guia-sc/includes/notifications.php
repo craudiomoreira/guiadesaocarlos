@@ -77,9 +77,16 @@ function gsc_mail(string $kind, string $email, string $subject, string $message,
     if ($added !== 1) {
         return 'skipped';
     }
-    $sent = wp_mail($email, $subject, $message);
-    $status = $sent ? (gsc_integration('GSC_SMTP_HOST') ? 'smtp_accepted' : 'transport_accepted') : 'failed';
-    $wpdb->update($table, ['status' => $status, 'updated_at' => time()], ['dispatch_key' => $key]);
+    $evidence = '';
+    if (in_array($kind, ['transactional', 'consent'], true) && gsc_gmail_selected()) {
+        $result = gsc_gmail_send($email, $subject, $message, html: false);
+        $status = is_wp_error($result) ? 'failed' : 'transport_accepted';
+        $evidence = is_wp_error($result) ? $result->get_error_code() : 'Gmail ' . $result;
+    } else {
+        $sent = wp_mail($email, $subject, $message);
+        $status = $sent ? (gsc_integration('GSC_SMTP_HOST') ? 'smtp_accepted' : 'transport_accepted') : 'failed';
+    }
+    $wpdb->update($table, ['status' => $status, 'updated_at' => time(), 'evidence' => $evidence], ['dispatch_key' => $key]);
     return $status;
 }
 
@@ -315,12 +322,13 @@ function gsc_mail_report(): void {
         <td><?php echo esc_html(str_ends_with($field, '_at') ? ($value ? wp_date('d/m/Y H:i', (int) $value) : '—') : $value); ?></td>
     <?php endforeach; ?></tr><?php endforeach; ?></tbody></table>
     <h2>Histórico de mensagens</h2>
-    <table class="widefat striped"><thead><tr><th>ID</th><th>Tipo</th><th>Campanha</th><th>Contato</th><th>Estado</th><th>Atualização</th><th>Evidência de entrega</th></tr></thead><tbody>
+    <table class="widefat striped"><thead><tr><th>ID</th><th>Tipo</th><th>Campanha</th><th>Contato</th><th>Estado</th><th>Atualização</th><th>Referência do envio e entrega</th></tr></thead><tbody>
     <?php foreach ($logs as $log) : ?><tr>
         <?php foreach (['id', 'kind', 'campaign_id', 'contact_id', 'status', 'updated_at'] as $field) : ?>
             <td><?php echo esc_html($field === 'updated_at' ? wp_date('d/m/Y H:i', (int) $log->$field) : $log->$field); ?></td>
         <?php endforeach; ?>
         <td><?php if (in_array($log->status, ['smtp_accepted', 'transport_accepted'], true)) : ?>
+            <?php if ($log->evidence !== '') : ?><p><?php echo esc_html($log->evidence); ?></p><?php endif; ?>
             <form action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
             <?php gsc_action_form('gsc_mail_delivery'); ?><input type="hidden" name="id" value="<?php echo esc_attr($log->id); ?>">
             <input type="text" name="evidence" maxlength="180" required aria-label="Referência verificável do provedor"><button class="button">Confirmar entrega</button>

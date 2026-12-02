@@ -1,0 +1,25 @@
+.gsc-google-signin {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    gap: 10px;
+    padding: 0 12px;
+    border: 1px solid #747775;
+    border-radius: 4px;
+    background: #fff;
+    color: #1f1f1f;
+    font: 500 14px/20px Roboto, Figtree, sans-serif;
+    text-decoration: none;
+}
+
+.gsc-google-signin:hover {
+    background: #f4f8ff;
+    color: #1f1f1f;
+}
+
+.gsc-google-signin__mark {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    background: url(google-signin.png) center / 40px 40px no-repeat;
+}

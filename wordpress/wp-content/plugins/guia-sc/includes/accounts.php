@@ -71,7 +71,7 @@ function gsc_request_notice(array $notices): void {
     }
 }
 
-function gsc_create_advertiser(string $email, string $name, string $password): int|WP_Error {
+function gsc_create_advertiser(string $email, string $name, string $password, bool $welcome = true): int|WP_Error {
     if (!is_email($email) || strlen($email) > 100 || $name === '' || strlen($password) < 8 || strlen($password) > 128) {
         return new WP_Error('invalid', 'Dados inválidos.');
     }
@@ -90,12 +90,18 @@ function gsc_create_advertiser(string $email, string $name, string $password): i
         if (!is_wp_error($id)) {
             gsc_metric('cadastro_concluido');
             update_user_meta($id, '_gsc_conversion_pending', time());
-            gsc_transactional($email, 'Sua conta no Guia de São Carlos', 'Sua conta foi criada. Acesse o painel para cadastrar seu negócio.' . "\n\n" . gsc_route('painel'));
+            if ($welcome) {
+                gsc_welcome_advertiser($email);
+            }
         }
         return $id;
     } finally {
         delete_option($key);
     }
+}
+
+function gsc_welcome_advertiser(string $email): void {
+    gsc_transactional($email, 'Sua conta no Guia de São Carlos', 'Sua conta foi criada. Acesse o painel para cadastrar seu negócio.' . "\n\n" . gsc_route('painel'));
 }
 
 function gsc_open_session(int $id): void {
@@ -148,7 +154,22 @@ function gsc_login_user(): never {
 function gsc_recover_user(): never {
     check_admin_referer('gsc_recover');
     if (gsc_limit_requests('recover', 5) && empty($_POST['fax'])) {
-        retrieve_password(sanitize_email(gsc_input($_POST, 'email')));
+        $email = sanitize_email(gsc_input($_POST, 'email'));
+        if (gsc_gmail_selected() && is_email($email)) {
+            $send = static function ($pre, array $mail) use ($email) {
+                return $pre === null && is_string($mail['to']) && strcasecmp($email, $mail['to']) === 0
+                    ? gsc_mail('transactional', $email, $mail['subject'], $mail['message']) === 'transport_accepted'
+                    : $pre;
+            };
+            add_filter('pre_wp_mail', $send, 10, 2);
+            try {
+                retrieve_password($email);
+            } finally {
+                remove_filter('pre_wp_mail', $send, 10);
+            }
+        } else {
+            retrieve_password($email);
+        }
     }
     gsc_redirect(gsc_route('recuperar-senha', ['aviso' => 'recuperacao']));
 }
@@ -216,7 +237,20 @@ add_action('template_redirect', static function (): void {
 
 function gsc_google_configured(): bool {
     return (is_ssl() || wp_get_environment_type() === 'local')
-        && gsc_integration('GSC_GOOGLE_CLIENT_ID') !== '' && gsc_integration('GSC_GOOGLE_CLIENT_SECRET') !== '';
+        && function_exists('openssl_verify') && gsc_google_setting('GSC_GOOGLE_CLIENT_ID') !== ''
+        && gsc_google_setting('GSC_GOOGLE_CLIENT_SECRET') !== '';
+}
+
+add_action('wp_enqueue_scripts', static function (): void {
+    if (is_page(['entrar', 'cadastro']) && gsc_google_configured()) {
+        wp_enqueue_style('gsc-google-signin', plugins_url('assets/google-signin.css', GSC_PLUGIN), [], GSC_VERSION);
+    }
+});
+
+function gsc_google_advertiser(int $id): bool {
+    $user = get_user_by('id', $id);
+    return $user && $user->roles === [GSC_ADVERTISER] && !user_can($user, 'manage_options')
+        && !user_can($user, 'moderate_gsc_directory') && !user_can($user, 'edit_users');
 }
 
 function gsc_google_callback_url(): string {
@@ -247,26 +281,30 @@ function gsc_google_start(): never {
     $user = get_current_user_id();
     if ($user) {
         check_admin_referer('gsc_google_link');
+        if (!gsc_google_advertiser($user)) {
+            gsc_redirect(gsc_route('painel', ['aviso' => 'google']));
+        }
     }
     $state = bin2hex(random_bytes(24));
     $verifier = bin2hex(random_bytes(32));
-    $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-    set_transient('gsc_google_' . $state, [
+    $nonce = bin2hex(random_bytes(24));
+    if (!set_transient('gsc_google_' . $state, [
         'verifier' => $verifier, 'next' => gsc_next_url(gsc_input($_GET, 'redirect_to')), 'user' => $user,
+        'nonce' => $nonce, 'binding' => $user ? gsc_google_session_binding() : '',
         'register' => !$user && gsc_input($_GET, 'cadastro') === '1',
-    ], 8 * MINUTE_IN_SECONDS);
+    ], 8 * MINUTE_IN_SECONDS)) {
+        gsc_redirect(gsc_route($user ? 'painel' : 'entrar', ['aviso' => 'google']));
+    }
     gsc_oauth_cookie($state, time() + 8 * MINUTE_IN_SECONDS);
-    $args = [
-        'client_id' => gsc_integration('GSC_GOOGLE_CLIENT_ID'), 'redirect_uri' => gsc_google_callback_url(),
-        'response_type' => 'code', 'scope' => 'openid email profile', 'state' => $state,
-        'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'prompt' => 'select_account',
-    ];
-    wp_redirect('https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986), 303);
-    exit;
+    gsc_google_authorize([
+        'client_id' => gsc_google_setting('GSC_GOOGLE_CLIENT_ID'), 'redirect_uri' => gsc_google_callback_url(),
+        'scope' => 'openid email profile', 'state' => $state, 'nonce' => $nonce, 'prompt' => 'select_account',
+    ], $verifier);
 }
 
 function gsc_google_return(): never {
     nocache_headers();
+    header('Referrer-Policy: no-referrer');
     $state = gsc_input($_GET, 'state');
     $cookie = gsc_input($_COOKIE, 'gsc_oauth');
     $failure = gsc_route(is_user_logged_in() ? 'painel' : 'entrar', ['aviso' => 'google']);
@@ -276,58 +314,83 @@ function gsc_google_return(): never {
     gsc_oauth_cookie('', time() - 3600);
     $cache_key = 'gsc_google_' . $state;
     $session = get_transient($cache_key);
-    delete_transient($cache_key);
     $code = gsc_input($_GET, 'code');
-    if (!$session || $session['user'] !== get_current_user_id() || $code === '') {
+    if (!is_array($session) || !delete_transient($cache_key) || $session['user'] !== get_current_user_id()
+        || empty($session['nonce']) || $code === '' || strlen($code) > 4096 || isset($_GET['error'])
+        || ($session['user'] && (empty($session['binding']) || !hash_equals($session['binding'], gsc_google_session_binding())))) {
         gsc_redirect($failure);
     }
-    $token = wp_remote_post('https://oauth2.googleapis.com/token', [
-        'timeout' => 12, 'redirection' => 0,
-        'body' => [
-            'code' => $code, 'code_verifier' => $session['verifier'], 'grant_type' => 'authorization_code',
-            'client_id' => gsc_integration('GSC_GOOGLE_CLIENT_ID'), 'client_secret' => gsc_integration('GSC_GOOGLE_CLIENT_SECRET'),
-            'redirect_uri' => gsc_google_callback_url(),
-        ],
-    ]);
-    $payload = json_decode(wp_remote_retrieve_body($token), true);
-    if (wp_remote_retrieve_response_code($token) !== 200 || empty($payload['access_token'])) {
+    $client = gsc_google_setting('GSC_GOOGLE_CLIENT_ID');
+    $payload = gsc_google_token([
+        'code' => $code, 'code_verifier' => $session['verifier'], 'grant_type' => 'authorization_code',
+        'redirect_uri' => gsc_google_callback_url(),
+    ], $client, gsc_google_setting('GSC_GOOGLE_CLIENT_SECRET'));
+    if (is_wp_error($payload) || !is_string($payload['id_token'] ?? null)) {
         gsc_redirect($failure);
     }
-    $profile = wp_remote_get('https://openidconnect.googleapis.com/v1/userinfo', [
-        'timeout' => 12, 'redirection' => 0, 'headers' => ['Authorization' => 'Bearer ' . $payload['access_token']],
-    ]);
-    $person = json_decode(wp_remote_retrieve_body($profile), true);
-    $sub = $person['sub'] ?? '';
-    $email = sanitize_email($person['email'] ?? '');
-    if (wp_remote_retrieve_response_code($profile) !== 200 || !is_string($sub) || !preg_match('/^[A-Za-z0-9_-]{1,255}$/D', $sub)
-        || ($person['email_verified'] ?? false) !== true || !is_email($email)) {
+    $person = gsc_google_verify_id_token($payload['id_token'], $client, $session['nonce']);
+    if (is_wp_error($person)) {
         gsc_redirect($failure);
     }
-    $owners = get_users(['meta_key' => '_gsc_google_sub', 'meta_value' => $sub, 'fields' => 'ID', 'number' => 2]);
-    if (count($owners) > 1) {
-        gsc_redirect($failure);
-    }
-    $owner = (int) ($owners[0] ?? 0);
-    if ($session['user']) {
-        if (($owner && $owner !== $session['user']) || strcasecmp(wp_get_current_user()->user_email, $email) !== 0) {
-            gsc_redirect($failure);
-        }
-        update_user_meta($session['user'], '_gsc_google_sub', $sub);
-        gsc_redirect(gsc_route('painel', ['aviso' => 'conta']));
-    }
-    if (!$owner) {
-        if (empty($session['register'])) {
+    $account = gsc_google_account($person, $session['user'], $session['register']);
+    if (is_wp_error($account)) {
+        if ($account->get_error_code() === 'google_register') {
             gsc_redirect(gsc_route('cadastro', ['redirect_to' => $session['next']]));
         }
-        $name = sanitize_text_field($person['name'] ?? '') ?: strtok($email, '@');
-        $owner = gsc_create_advertiser($email, $name, wp_generate_password(32, true, true));
-        if (is_wp_error($owner) || !add_user_meta($owner, '_gsc_google_sub', $sub, true)) {
-            gsc_redirect($failure);
+        gsc_redirect($failure);
+    }
+    if ($session['user']) {
+        gsc_redirect(gsc_route('painel', ['aviso' => 'conta']));
+    }
+    gsc_open_session($account);
+    gsc_redirect(gsc_next_url($session['next']));
+}
+
+function gsc_google_account(array $person, int $link, bool $register): int|WP_Error {
+    global $wpdb;
+    $subject = $person['sub'];
+    $email = $person['email'];
+    $failure = new WP_Error('google_account');
+    // User metadata has no unique index on the Google subject. Serialize identity writes.
+    $lock = 'gsc_google_' . substr(hash('sha256', DB_NAME . '|' . $wpdb->base_prefix), 0, 40);
+    if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock)) !== '1') {
+        return $failure;
+    }
+    try {
+        $owners = get_users(['meta_key' => '_gsc_google_sub', 'meta_value' => $subject, 'fields' => 'ID', 'number' => 2, 'blog_id' => 0]);
+        if (count($owners) > 1) {
+            return $failure;
+        }
+        $owner = (int) ($owners[0] ?? 0);
+        if ($link) {
+            if (!gsc_google_advertiser($link) || strcasecmp(get_userdata($link)->user_email, $email) !== 0) {
+                return $failure;
+            }
+            if ($owner === $link) {
+                return $link;
+            }
+            return !$owner && add_user_meta($link, '_gsc_google_sub', $subject, true) ? $link : $failure;
+        }
+        if ($owner) {
+            return gsc_google_advertiser($owner) ? $owner : $failure;
+        }
+        if (email_exists($email)) {
+            return $failure;
+        }
+        if (!$register) {
+            return new WP_Error('google_register');
+        }
+        $name = is_string($person['name'] ?? null) ? sanitize_text_field($person['name']) : '';
+        $owner = gsc_create_advertiser($email, $name ?: strtok($email, '@'), wp_generate_password(32, true, true), false);
+        if (is_wp_error($owner) || !add_user_meta($owner, '_gsc_google_sub', $subject, true)) {
+            return $failure;
         }
         update_user_meta($owner, '_gsc_terms_accepted', gmdate('c'));
+    } finally {
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
     }
-    gsc_open_session($owner);
-    gsc_redirect(gsc_next_url($session['next']));
+    gsc_welcome_advertiser($email);
+    return $owner;
 }
 
 foreach (['start', 'return'] as $gsc_oauth_step) {
@@ -389,7 +452,7 @@ function gsc_account_form(string $mode): string {
     <div class="gsc-actions">
         <?php if (!$recover && gsc_google_configured()) : ?>
             <?php if ($new) : ?><p class="gsc-help">Ao criar a conta com Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p><?php endif; ?>
-            <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_google_url($next, false, $new)); ?>"><?php echo $new ? 'Criar conta com Google' : 'Entrar com Google'; ?></a>
+            <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, false, $new)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Entrar com Google'; ?></a>
         <?php endif; ?>
         <?php if (!$new && !$recover) : ?><a href="<?php echo esc_url(gsc_route('recuperar-senha')); ?>">Esqueci minha senha</a><?php endif; ?>
         <a href="<?php echo esc_url(gsc_route($new || $recover ? 'entrar' : 'cadastro', ['redirect_to' => $next])); ?>"><?php echo $new || $recover ? 'Voltar ao login' : 'Criar uma conta'; ?></a>

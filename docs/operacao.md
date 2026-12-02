@@ -41,7 +41,7 @@ Forneça valores no gerenciador de segredos da hospedagem ou pelas constantes co
 
 | Integração | Configuração |
 | --- | --- |
-| Google | GSC_GOOGLE_CLIENT_ID e GSC_GOOGLE_CLIENT_SECRET. Cadastre o retorno HTTPS /wp-admin/admin-post.php?action=gsc_google_return no Google. Contas existentes entram por e-mail antes de vincular o Google pelo painel. |
+| Google e Gmail | [Projetos OAuth, variáveis do servidor e autorização da conta remetente](google.md). |
 | SMTP | GSC_SMTP_HOST, GSC_SMTP_PORT, GSC_SMTP_USER, GSC_SMTP_PASSWORD, GSC_SMTP_FROM. Valide a configuração de envio e o remetente para o domínio do Guia. |
 | Pix | Habilite a chave pública de cobrança e o preço no painel. Confira o valor e o crédito real antes de aprovar o pedido. O comprovante é baixado exclusivamente pelo administrador. |
 | Mercado Pago | GSC_MP_TOKEN, GSC_MP_WEBHOOK_SECRET, GSC_MP_COLLECTOR_ID. Configure um webhook de pagamentos do Checkout Pro em /wp-json/gsc/v1/mercadopago ou /?rest_route=/gsc/v1/mercadopago com links por ID. Valide em teste com valores e identidade do recebedor e só então selecione o ambiente de produção. O código trata compras por período, com nova compra para renovar. |
