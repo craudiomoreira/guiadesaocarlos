@@ -42,7 +42,7 @@ function gsc_install_notifications(): void {
     ) {$charset};");
 }
 
-add_action('phpmailer_init', static function ($mailer): void {
+function gsc_configure_smtp(\PHPMailer\PHPMailer\PHPMailer $mailer): void {
     $host = gsc_integration('GSC_SMTP_HOST');
     if (!$host) {
         return;
@@ -53,13 +53,54 @@ add_action('phpmailer_init', static function ($mailer): void {
     $mailer->SMTPSecure = $mailer->Port === 465 ? 'ssl' : 'tls';
     $mailer->SMTPAuth = gsc_integration('GSC_SMTP_USER') !== '';
     $mailer->Username = gsc_integration('GSC_SMTP_USER');
-    $mailer->Password = gsc_integration('GSC_SMTP_PASSWORD');
+    $mailer->Password = defined('GSC_SMTP_PASSWORD') ? (string) GSC_SMTP_PASSWORD : '';
     $mailer->Timeout = 12;
     $from = sanitize_email(gsc_integration('GSC_SMTP_FROM'));
     if ($from) {
         $mailer->setFrom($from, gsc_options()['name'], false);
     }
-});
+}
+
+add_action('phpmailer_init', 'gsc_configure_smtp');
+
+function gsc_probe_smtp(): string {
+    if (gsc_integration('GSC_SMTP_HOST') === '') {
+        return 'host';
+    }
+    require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
+    require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
+    require_once ABSPATH . WPINC . '/PHPMailer/SMTP.php';
+    $mailer = new \PHPMailer\PHPMailer\PHPMailer(true);
+    gsc_configure_smtp($mailer);
+    if (!$mailer->SMTPAuth || $mailer->Password === '' || $mailer->Password === 'SENHA_DA_CAIXA_DE_EMAIL') {
+        return 'credentials';
+    }
+    try {
+        // smtpConnect negotiates TLS and authenticates. Only send() would send a message.
+        return $mailer->smtpConnect() ? 'connected' : 'connection';
+    } catch (\PHPMailer\PHPMailer\Exception $error) {
+        // Record only a category. Provider responses may contain private information.
+        return str_contains($error->getMessage(), 'Could not authenticate') ? 'authentication' : 'connection';
+    } finally {
+        $mailer->smtpClose();
+    }
+}
+
+function gsc_mail_report_url(): string {
+    return admin_url('edit.php?post_type=' . GSC_BUSINESS . '&page=gsc-mail');
+}
+
+function gsc_smtp_probe_request(): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || gsc_input($_POST, 'action') !== 'gsc_verify_smtp') {
+        return;
+    }
+    if (!current_user_can('manage_options')) {
+        wp_die('Acesso restrito.', '', ['response' => 403]);
+    }
+    check_admin_referer('gsc_verify_smtp');
+    set_transient('gsc_smtp_probe_' . get_current_user_id(), gsc_probe_smtp(), MINUTE_IN_SECONDS);
+    gsc_redirect(gsc_mail_report_url());
+}
 
 function gsc_mail(string $kind, string $email, string $subject, string $message, int $campaign = 0, int $contact = 0): string {
     global $wpdb;
@@ -308,15 +349,37 @@ add_action('admin_post_gsc_campaign', static function (): void {
 });
 
 add_action('admin_menu', static function (): void {
-    add_submenu_page('edit.php?post_type=' . GSC_BUSINESS, 'Relacionamento e envios', 'Relacionamento e envios', 'manage_options', 'gsc-mail', 'gsc_mail_report');
+    $page = add_submenu_page('edit.php?post_type=' . GSC_BUSINESS, 'Relacionamento e envios', 'Relacionamento e envios', 'manage_options', 'gsc-mail', 'gsc_mail_report');
+    if ($page) {
+        add_action('load-' . $page, 'gsc_smtp_probe_request');
+    }
 });
 
 function gsc_mail_report(): void {
     global $wpdb;
     $contacts = $wpdb->get_results($wpdb->prepare('SELECT id,email,source,status,requested_at,opted_in_at,opted_out_at FROM %i ORDER BY id DESC LIMIT 100', gsc_mail_table('contacts')));
     $logs = $wpdb->get_results($wpdb->prepare('SELECT id,kind,campaign_id,contact_id,status,updated_at,evidence FROM %i ORDER BY id DESC LIMIT 100', gsc_mail_table('mail_log')));
+    $probe_key = 'gsc_smtp_probe_' . get_current_user_id();
+    $probe = (string) get_transient($probe_key);
+    if ($probe !== '') {
+        delete_transient($probe_key);
+    }
+    $smtp_notices = [
+        'host' => 'O WordPress não encontrou o servidor SMTP (GSC_SMTP_HOST).',
+        'credentials' => 'O WordPress não encontrou o usuário ou a senha de SMTP.',
+        'connection' => 'O WordPress não conseguiu estabelecer conexão SMTP segura.',
+        'authentication' => 'O servidor SMTP recusou a autenticação. Confira o usuário e a senha da caixa.',
+        'connected' => 'Conexão segura e autenticação SMTP confirmadas.',
+    ];
     ?>
     <div class="wrap"><h1>Relacionamento e envios</h1>
+    <?php if (isset($smtp_notices[$probe])) : ?>
+        <div id="gsc-smtp-result" class="notice <?php echo $probe === 'connected' ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html($smtp_notices[$probe]); ?></p></div>
+    <?php endif; ?>
+    <form method="post" action="<?php echo esc_url(gsc_mail_report_url()); ?>">
+        <?php gsc_action_form('gsc_verify_smtp'); ?>
+        <?php submit_button('Verificar conexão SMTP', 'secondary'); ?>
+    </form>
     <h2>Contatos recentes</h2><table class="widefat striped"><thead><tr><th>ID</th><th>E-mail</th><th>Origem</th><th>Situação</th><th>Solicitação</th><th>Aceite</th><th>Descadastro</th></tr></thead><tbody>
     <?php foreach ($contacts as $contact) : ?><tr><?php foreach ((array) $contact as $field => $value) : ?>
         <td><?php echo esc_html(str_ends_with($field, '_at') ? ($value ? wp_date('d/m/Y H:i', (int) $value) : '—') : $value); ?></td>
@@ -351,7 +414,7 @@ add_action('admin_post_gsc_mail_delivery', static function (): void {
             gsc_mail_table('mail_log'), $reference, time(), absint(gsc_input($_POST, 'id'))
         ));
     }
-    gsc_redirect(admin_url('edit.php?post_type=' . GSC_BUSINESS . '&page=gsc-mail'));
+    gsc_redirect(gsc_mail_report_url());
 });
 
 add_action('admin_notices', static function (): void {
