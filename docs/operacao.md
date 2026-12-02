@@ -12,7 +12,7 @@
 
 1. Consulte a programação do organizador, por exemplo o [Centro Cultural USP São Carlos](https://cultura.sc.usp.br/events/categoria/programacao-geral/), o [Sesc São Carlos](https://www.sescsp.org.br/unidades/sao-carlos/) e a [Prefeitura de São Carlos](https://www.saocarlos.sp.gov.br/).
 2. Cadastre em **Agenda do Guia** e indique categoria, data, horário de São Carlos, local, organizador, fonte e link oficial. Anexe uma imagem autorizada. Revise o rascunho antes de publicar.
-3. Marque **Incluir na curadoria de fim de semana** nos eventos selecionados. A página /fim-de-semana/ usa o período de sexta a domingo. Verifique eventos remarcados ou cancelados no organizador e atualize a situação.
+3. Marque **Incluir na curadoria de fim de semana** nos eventos selecionados. A página **Fim de semana** usa o período de sexta a domingo. Quando os links amigáveis estão habilitados, o slug é /fim-de-semana/. Verifique eventos remarcados ou cancelados no organizador e atualize a situação.
 4. Copie, se necessário, o texto com UTM para parceiros, WhatsApp ou redes. A publicação externa e qualquer agenda recorrente têm operação própria.
 5. No campo de configuração GSC_EDITORIAL_EMAIL, indique uma caixa da equipe para receber avisos de eventos em revisão.
 
@@ -29,9 +29,9 @@ Forneça valores no gerenciador de segredos da hospedagem ou pelas constantes co
 | Google | GSC_GOOGLE_CLIENT_ID e GSC_GOOGLE_CLIENT_SECRET. Cadastre o retorno HTTPS /wp-admin/admin-post.php?action=gsc_google_return no Google. Contas existentes entram por e-mail antes de vincular o Google pelo painel. |
 | SMTP | GSC_SMTP_HOST, GSC_SMTP_PORT, GSC_SMTP_USER, GSC_SMTP_PASSWORD, GSC_SMTP_FROM. Valide a configuração de envio e o remetente para o domínio do Guia. |
 | Pix | Habilite a chave pública de cobrança e o preço no painel. Confira o valor e o crédito real antes de aprovar o pedido. O comprovante é baixado exclusivamente pelo administrador. |
-| Mercado Pago | GSC_MP_TOKEN, GSC_MP_WEBHOOK_SECRET, GSC_MP_COLLECTOR_ID. Configure um webhook de pagamentos do Checkout Pro em /wp-json/gsc/v1/mercadopago, valide em teste com valores e identidade do recebedor e só então selecione o ambiente de produção. O código trata compras por período, com nova compra para renovar. |
+| Mercado Pago | GSC_MP_TOKEN, GSC_MP_WEBHOOK_SECRET, GSC_MP_COLLECTOR_ID. Configure um webhook de pagamentos do Checkout Pro em /wp-json/gsc/v1/mercadopago ou /?rest_route=/gsc/v1/mercadopago com links por ID. Valide em teste com valores e identidade do recebedor e só então selecione o ambiente de produção. O código trata compras por período, com nova compra para renovar. |
 | GA4 e Meta Pixel | IDs em Configurações → Guia de São Carlos. Os scripts só carregam após consentimento, e o cadastro externo é registrado na primeira ativação consentida em até 24 horas. |
-| Search Console | Código de verificação específico do domínio no painel. Confirme a propriedade e envie /wp-sitemap.xml pelo Search Console. |
+| Search Console | Código de verificação específico do domínio no painel. Confirme a propriedade e envie /wp-sitemap.xml com links amigáveis ou /?sitemap=index com links por ID. |
 
 A aquisição de contatos usa inscrição com confirmação. Em **Campanhas do Guia**, salve o texto, envie a prévia administrativa, aprove a versão salva e acione o lote expressamente. Uma alteração no texto exige nova aprovação. O histórico registra aceitação pelo transporte, falha e entrega confirmada com evidência em estados distintos.
 

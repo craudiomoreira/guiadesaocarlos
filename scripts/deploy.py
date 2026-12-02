@@ -9,7 +9,7 @@ import subprocess
 from datetime import datetime, UTC
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from release import COMPONENTS, MANIFEST, OUTPUT, ROOT, WP_CONTENT, sha
@@ -219,7 +219,7 @@ def encrypted_backup(result):
     return protect_backup(data, "sql")
 
 
-def smoke(release):
+def smoke(release, pages=None):
     checked = {}
     checks = {
         "/": "Encontre o melhor",
@@ -235,27 +235,39 @@ def smoke(release):
         "/categoria/gastronomia/": "Gastronomia",
         "/bairro/centro/": "Centro",
     }
+    def public_path(path):
+        if pages is None or path == "/":
+            return path
+        if path.startswith("/categoria/"):
+            return "/?" + urlencode({"gsc_categoria": path.strip("/").split("/")[-1]})
+        if path.startswith("/bairro/"):
+            return "/?" + urlencode({"gsc_bairro": path.strip("/").split("/")[-1]})
+        return "/?" + urlencode({"page_id": pages[path.strip("/")]})
+
     for path, marker in checks.items():
-        status, url, headers, body = public(path)
+        status, url, headers, body = public(public_path(path))
         if status != 200 or marker.encode() not in body:
             raise RuntimeError(f"Rota pública inesperada: {path}, HTTP {status}.")
-        checked[path] = {"status": status, "cache": headers.get("CF-Cache-Status") or headers.get("X-HCDN-Cache-Status") or headers.get("X-LiteSpeed-Cache")}
-    status, url, headers, body = public("/painel/")
-    if status != 200 or not urlsplit(url).path.endswith("/entrar/") or "noindex" not in body.decode("utf-8", "replace"):
+        checked[path] = {"status": status, "url": url, "cache": headers.get("CF-Cache-Status") or headers.get("X-HCDN-Cache-Status") or headers.get("X-LiteSpeed-Cache")}
+    status, url, headers, body = public(public_path("/painel/"))
+    login = urlsplit(url).path.endswith("/entrar/") if pages is None else parse_qs(urlsplit(url).query).get("page_id") == [str(pages["entrar"])]
+    if status != 200 or not login or b"noindex" not in body:
         raise RuntimeError("Proteção pública do painel não confirmada.")
     checked["/painel/"] = {"status": "redireciona para o login"}
-    status, _, _, _ = public("/rota-que-nao-existe-guia-sc/")
+    status, _, _, _ = public("/rota-que-nao-existe-guia-sc/" if pages is None else "/?page_id=2147483000")
     if status != 404:
         raise RuntimeError(f"Rota inexistente retornou HTTP {status}.")
     checked["404"] = {"status": status}
-    status, _, _, body = public("/wp-json/wp/v2/gsc_negocio?per_page=1")
+    rest = "/wp-json/wp/v2/gsc_negocio?per_page=1" if pages is None else "/index.php?rest_route=/wp/v2/gsc_negocio&per_page=1"
+    status, _, _, body = public(rest)
     if status != 200 or json.loads(body) != []:
         raise RuntimeError("O diretório comercial precisa iniciar vazio.")
     checked["REST"] = {"status": status, "directory_empty": True}
-    status, _, _, body = public("/wp-sitemap.xml")
+    sitemap = "/wp-sitemap.xml" if pages is None else "/?sitemap=index"
+    status, _, _, body = public(sitemap)
     if status != 200 or b"<sitemap" not in body:
         raise RuntimeError("Sitemap público indisponível.")
-    checked["sitemap"] = {"status": status}
+    checked["sitemap"] = {"status": status, "url": ORIGIN + sitemap}
     for filename in ("style.css", "assets/site.js", "assets/images/praca-xv.webp", "assets/images/catedral.webp"):
         path = "themes/guia-sc/" + filename
         item = next(entry for entry in release["themes/guia-sc"]["files"] if entry["path"] == path)
@@ -271,6 +283,7 @@ def main():
     parser.add_argument("--apply", action="store_true", help="Efetua backup, instalação, verificação e ativação.")
     parser.add_argument("--resume", action="store_true", help="Retoma uma implantação revertida e reutiliza os arquivos conferidos.")
     parser.add_argument("--first-attempt-page-ids", type=int, nargs="+", default=[], help="IDs observados de páginas criadas pela tentativa inicial, se o recibo anterior não registrou os IDs de origem.")
+    parser.add_argument("--plain-links", action="store_true", help="Usa links nativos por ID quando a hospedagem não encaminha as URLs amigáveis.")
     args = parser.parse_args()
     if (args.resume and not args.apply) or (args.first_attempt_page_ids and not args.resume):
         parser.error("A retomada requer --apply; IDs anteriores só são aceitos com --resume.")
@@ -304,10 +317,12 @@ def main():
     release = validate_inventory()
     original_posts = api("/posts", query={"type": "post", "per_page": 30})
     stock = list(stock_items(original_pages, original_posts))
-    expected = {key: value for key, value in OPTIONS.items() if options[key] != value}
+    desired = dict(OPTIONS, permalink_structure="") if args.plain_links else OPTIONS
+    expected = {key: value for key, value in desired.items() if options[key] != value}
     receipt = ROOT / ".local/deploy.json"
     original_page_ids = {post_id(p) for p in original_pages}
     resumed_pages = []
+    previous_hashes = {}
     if args.resume:
         previous = json.loads(receipt.read_text(encoding="utf-8"))
         verify_existing = (
@@ -318,6 +333,8 @@ def main():
         )
         if not verify_existing:
             raise RuntimeError("A configuração ativa precisa coincidir com o estado anterior à tentativa.")
+        previous_release = json.loads(git("show", previous["commit"] + ":wordpress/manifest.json"))
+        previous_hashes = {entry["path"]: entry["sha256"] for unit in previous_release.values() for entry in unit["files"]}
         if "original_page_ids" in previous:
             original_page_ids = set(previous["original_page_ids"])
         elif args.first_attempt_page_ids:
@@ -333,7 +350,7 @@ def main():
         previous_path.write_bytes(receipt.read_bytes())
     report = {
         "commit": revision, "previous_theme": theme, "previous_options": options,
-        "original_page_ids": sorted(original_page_ids), "status": "preparing",
+        "original_page_ids": sorted(original_page_ids), "status": "preparing", "permalinks": "id" if args.plain_links else "slug",
     }
 
     def persist():
@@ -356,11 +373,19 @@ def main():
                 if response.get("installed") is not True:
                     raise RuntimeError(f"O Connector não confirmou a instalação de {component}.")
         confirmed = 0
+        replacements = []
         for unit in release.values():
             for entry in unit["files"]:
-                if sha(connector_file(api, entry["path"])) != entry["sha256"]:
-                    raise RuntimeError(f"Hash remoto divergente: {entry['path']}.")
+                current_hash = sha(connector_file(api, entry["path"]))
+                if current_hash != entry["sha256"]:
+                    if args.resume and current_hash == previous_hashes.get(entry["path"]):
+                        replacements.append(entry["path"])
+                    else:
+                        raise RuntimeError(f"Hash remoto divergente: {entry['path']}.")
                 confirmed += 1
+        for path in replacements:
+            replace_connector_file(api, path, (WP_CONTENT / path).read_bytes())
+        report["updated_inactive_files"] = len(replacements)
         report["verified_files"] = confirmed
         print(f"{confirmed} arquivos conferidos no servidor antes da ativação.", flush=True)
         for key, value in expected.items():
@@ -379,13 +404,20 @@ def main():
             post_status(api, kind, record, "draft")
         report["stock_drafted"] = len(stock)
         api("/maintenance", method="POST", payload={"action": "all"})
-        current_rewrite = connector_file(api, ".htaccess")
-        prepared_rewrite = wordpress_rewrite_file(current_rewrite)
-        if prepared_rewrite != current_rewrite:
-            replace_connector_file(api, ".htaccess", prepared_rewrite)
-            api("/maintenance", method="POST", payload={"action": "clear_cache"})
+        if not args.plain_links:
+            current_rewrite = connector_file(api, ".htaccess")
+            prepared_rewrite = wordpress_rewrite_file(current_rewrite)
+            if prepared_rewrite != current_rewrite:
+                replace_connector_file(api, ".htaccess", prepared_rewrite)
+                api("/maintenance", method="POST", payload={"action": "clear_cache"})
         report["rewrite_updated"] = connector_file(api, ".htaccess") != original_rewrite
-        report["public"] = smoke(release)
+        pages = None
+        if args.plain_links:
+            public_pages = api("/posts", query={"type": "page", "status": "publish", "per_page": 200})
+            pages = {p["name"]: post_id(p) for p in public_pages if p["name"] in PAGES}
+            if set(pages) != PAGES:
+                raise RuntimeError("Alguma página da release está fora do inventário público.")
+        report["public"] = smoke(release, pages)
         if api("/info").get("theme", {}).get("stylesheet") != "guia-sc":
             raise RuntimeError("O tema ativo diverge da release.")
         report["status"] = "public_verified"

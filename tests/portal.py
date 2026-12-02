@@ -1,5 +1,6 @@
 """Validação local. Requer Playwright, Chrome e uma instalação WordPress de teste."""
 import os
+import json
 import re
 import secrets
 import subprocess
@@ -156,7 +157,10 @@ def main(browser):
     result = anon.request.get(BASE + f"/wp-json/wp/v2/gsc_negocio/{id}")
     assert result.ok
     assert "Endereço privado de validação" not in result.text() and "27865757000102" not in result.text()
-    print("OK: busca por serviço e filtros, perfil, WhatsApp autorizado e REST sem dados privados")
+    assert "author" not in result.json() and "author" not in result.json().get("_links", {})
+    users = anon.request.get(BASE + "/wp-json/wp/v2/users?per_page=100")
+    assert users.ok and all(user.get("name") != "Anunciante de teste" for user in users.json())
+    print("OK: busca por serviço e filtros, perfil, WhatsApp autorizado e REST sem dados privados da conta")
     wp("listings", id)
 
     other = browser.new_page()
@@ -202,6 +206,29 @@ def main(browser):
     assert response.status == 404
     expect(anon.get_by_role("heading", name="Página não encontrada")).to_be_visible()
     print("OK: agenda, rota de evento cancelado e 404")
+
+    generated = json.loads(re.search(r"^LINKS:(.+)", wp("plain-links"), re.MULTILINE).group(1))
+    try:
+        routes = generated["routes"]
+        for slug, heading in (("explorar", "Explorar negócios"), ("agenda", "Agenda de São Carlos"), ("fim-de-semana", "O que fazer no fim de semana")):
+            response = anon.goto(BASE + f"/?page_id={routes[slug]}")
+            assert response.status == 200
+            expect(anon.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+        anon.goto(BASE + "/")
+        anon.get_by_role("searchbox").fill("Termo sem resultado de verificação")
+        anon.get_by_role("button", name="Buscar", exact=True).click()
+        expect(anon.get_by_role("heading", name="Nenhum negócio encontrado")).to_be_visible()
+        assert parse_qs(urlparse(anon.url).query)["page_id"] == [str(routes["explorar"])]
+        anon.goto(BASE + f"/?page_id={routes['painel']}")
+        assert parse_qs(urlparse(anon.url).query)["page_id"] == [str(routes["entrar"])]
+        assert anon.request.get(BASE + "/?gsc_categoria=gastronomia").status == 200
+        assert anon.request.get(BASE + "/?gsc_bairro=centro").status == 200
+        assert anon.request.get(BASE + "/?page_id=2147483000").status == 404
+        assert anon.request.get(BASE + "/index.php?rest_route=/wp/v2/gsc_negocio").ok
+        assert anon.request.get(BASE + "/?sitemap=index").ok
+        print("OK: navegação, busca, sessão, taxonomias, 404, REST e sitemap com URLs por ID")
+    finally:
+        wp("restore-links", generated["previous"])
 
 
 if __name__ == "__main__":

@@ -21,6 +21,24 @@ $account = static function (string $role) use ($suffix): WP_User|false {
     return get_user_by('login', 'gsc_qa_' . $role . '_' . $suffix);
 };
 
+if ($mode === 'plain-links') {
+    $previous = (string) get_option('permalink_structure', '');
+    update_option('permalink_structure', '');
+    flush_rewrite_rules(false);
+    $routes = [];
+    foreach (['explorar', 'agenda', 'fim-de-semana', 'painel', 'entrar'] as $slug) {
+        $routes[$slug] = get_page_by_path($slug)->ID;
+    }
+    WP_CLI::log('LINKS:' . wp_json_encode(['routes' => $routes, 'previous' => base64_encode($previous)]));
+    return;
+}
+
+if ($mode === 'restore-links') {
+    update_option('permalink_structure', base64_decode($args[1], true));
+    flush_rewrite_rules(false);
+    return;
+}
+
 if ($mode === 'prepare') {
     foreach (['signup', 'login', 'recover', 'reset'] as $purpose) {
         $key = 'gsc_rl_' . substr(hash_hmac('sha256', $purpose . '|127.0.0.1', wp_salt('nonce')), 0, 32);

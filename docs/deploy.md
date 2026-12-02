@@ -19,6 +19,8 @@ O script tenta reativar o tema anterior, desativar os plugins próprios, restaur
 
 Após identificar e corrigir a causa da falha, use python scripts/deploy.py --apply --resume se os três componentes estiverem instalados e inativos. A retomada confere novamente os hashes e exige que o tema e as opções anteriores correspondam ao recibo.
 
+Se a hospedagem continuar retornando 404 para as URLs amigáveis, use --plain-links na implantação. Esse modo preserva o .htaccess, valida as páginas por ID, a REST por rest_route e o sitemap por sitemap=index. Os slugs seguem cadastrados para uso quando o encaminhamento do servidor for corrigido.
+
 Para uma reversão manual, confirme a revisão a desfazer, reative o tema e as opções registradas no recibo e confira as rotas. Revise se houve novos cadastros ou conteúdo após o deploy. Restauração integral de banco exige uma janela própria e autorização para substituir dados. Use o snapshot da hospedagem ou abra o backup DPAPI com a mesma conta Windows, em local protegido, para importar com o mecanismo oficial do host. Teste o backup primeiro em uma instância isolada. Limpe o cache da aplicação, invalide o cache da CDN se houver e verifique o domínio novamente.
 
 ## Atualizações

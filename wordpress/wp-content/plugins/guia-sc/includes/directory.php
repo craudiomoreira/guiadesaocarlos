@@ -8,6 +8,51 @@ const GSC_DISTRICT = 'gsc_bairro';
 
 add_action('init', 'gsc_register_directory');
 
+add_filter('rest_prepare_' . GSC_BUSINESS, static function (WP_REST_Response $response, WP_Post $post, WP_REST_Request $request): WP_REST_Response {
+    if ($request->get_param('context') !== 'edit') {
+        $data = $response->get_data();
+        unset($data['author']);
+        $response->set_data($data);
+        $response->remove_link('author');
+    }
+    return $response;
+}, 10, 3);
+
+function gsc_exclude_advertiser_accounts(array $args): array {
+    if (!current_user_can('list_users')) {
+        $args['role__not_in'] = array_unique(array_merge((array) ($args['role__not_in'] ?? []), [GSC_ADVERTISER]));
+    }
+    return $args;
+}
+add_filter('rest_user_query', 'gsc_exclude_advertiser_accounts');
+add_filter('wp_sitemaps_users_query_args', 'gsc_exclude_advertiser_accounts');
+
+add_filter('rest_pre_dispatch', static function ($result, $server, WP_REST_Request $request) {
+    if ($result !== null || current_user_can('list_users') || !preg_match('~^/wp/v2/users/(\d+)$~D', $request->get_route(), $match)) {
+        return $result;
+    }
+    $id = (int) $match[1];
+    $user = get_user_by('id', $id);
+    if ($user && $id !== get_current_user_id() && in_array(GSC_ADVERTISER, $user->roles, true)) {
+        return new WP_Error('rest_user_invalid_id', 'Usuário indisponível.', ['status' => 404]);
+    }
+    return $result;
+}, 10, 3);
+
+add_action('template_redirect', static function (): void {
+    if (!is_author() || current_user_can('list_users')) {
+        return;
+    }
+    $user = get_queried_object();
+    if ($user instanceof WP_User && in_array(GSC_ADVERTISER, $user->roles, true)) {
+        global $wp_query;
+        $wp_query->set_404();
+        remove_action('template_redirect', 'redirect_canonical');
+        status_header(404);
+        nocache_headers();
+    }
+}, 1);
+
 function gsc_register_directory(): void {
     register_post_type(GSC_BUSINESS, [
         'labels' => ['name' => 'Negócios', 'singular_name' => 'Negócio', 'add_new_item' => 'Cadastrar negócio'],

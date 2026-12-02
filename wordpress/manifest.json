@@ -1,7 +1,7 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "c3db3ee9138ab790f0c6f9a0fc46970057dec991b8645cd9e1e142875e85bd19",
+    "sha256": "74e8998bcc0e1a51606ee1f5a534bbc6f7c45c5d6733d523d5ae47203a0230e0",
     "files": [
       {
         "path": "plugins/guia-sc/assets/map.js",
@@ -30,8 +30,8 @@
       },
       {
         "path": "plugins/guia-sc/includes/directory.php",
-        "sha256": "4b9b7c5bfeb0d1115e82b824bd2b8bf5edd478a37897016e03ab794322ad5027",
-        "size": 13627
+        "sha256": "dd8050664dd6d1d861588743d90bc32b6737cbe71114faf85272b0eb67cb8cc8",
+        "size": 15418
       },
       {
         "path": "plugins/guia-sc/includes/geo.php",
