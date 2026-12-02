@@ -51,8 +51,8 @@ def admin_login(page, role):
     expect(page).not_to_have_url(re.compile(r"/wp-login\.php"))
 
 
-def expect_account_action(page, action):
-    form = page.locator("form.gsc-form")
+def expect_account_action(page, action, selector="form.gsc-form"):
+    form = page.locator(selector)
     expect(form).to_have_attribute("method", "post")
     target = urlparse(form.get_attribute("action"))
     assert target.netloc == urlparse(BASE).netloc
@@ -242,6 +242,10 @@ def main(browser):
     owner.get_by_role("button", name="Criar conta", exact=True).click()
     expect(owner).to_have_url(re.compile(r"/painel/"))
     ensure_fits(owner)
+    expect_account_action(owner, "submit_profile", 'form.gsc-form:has(input[name="listing"])')
+    expect_account_action(owner, "update_account", 'form.gsc-form:has(input[name="name"])')
+    blocked = anon.request.post(BASE + "/index.php?gsc_account=submit_profile", form={"listing": "0"})
+    assert blocked.status == 403 and "Entre em sua conta do Guia" in blocked.text()
 
     owner.locator('input[name="title"]').fill(TITLE)
     owner.locator('select[name="category"]').select_option(label="Casa e serviços")

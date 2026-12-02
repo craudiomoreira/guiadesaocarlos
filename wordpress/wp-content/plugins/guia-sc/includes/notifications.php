@@ -171,8 +171,8 @@ add_shortcode('gsc_contact', static function (): string {
     if ($preference) :
         [$intent, $contact, $token] = $preference;
         ?>
-        <form class="gsc-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-            <?php gsc_action_form('gsc_contact_preference'); ?>
+        <form class="gsc-form" method="post" action="<?php echo esc_url(gsc_form_action_url('contact_preference')); ?>">
+            <?php wp_nonce_field('gsc_contact_preference'); ?>
             <input type="hidden" name="preferencia" value="<?php echo esc_attr($intent); ?>">
             <input type="hidden" name="contato" value="<?php echo esc_attr($contact->id); ?>">
             <input type="hidden" name="chave" value="<?php echo esc_attr($token); ?>">
@@ -190,8 +190,8 @@ add_shortcode('gsc_contact', static function (): string {
         <a href="<?php echo esc_url(gsc_route('ajuda')); ?>">Central de ajuda</a>
         </div>
         <section class="gsc-panel"><h2>Receba novidades do Guia</h2>
-        <form class="gsc-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-            <?php gsc_action_form('gsc_subscribe'); ?>
+        <form class="gsc-form" method="post" action="<?php echo esc_url(gsc_form_action_url('subscribe')); ?>">
+            <?php wp_nonce_field('gsc_subscribe'); ?>
             <div class="gsc-honeypot" aria-hidden="true"><label>Fax <input name="fax" tabindex="-1" autocomplete="off"></label></div>
             <label>E-mail <input type="email" name="email" required autocomplete="email" maxlength="190"></label>
             <label class="gsc-check"><input type="checkbox" name="consent" required> Quero receber novidades do Guia de São Carlos por e-mail.</label>

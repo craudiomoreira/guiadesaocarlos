@@ -210,7 +210,7 @@ function gsc_submit_profile(int $user, int $id): string {
     return 'enviado';
 }
 
-add_action('admin_post_gsc_submit_profile', static function (): void {
+function gsc_submit_profile_request(): never {
     $id = absint(gsc_input($_POST, 'listing'));
     check_admin_referer('gsc_submit_profile_' . $id);
     if (!current_user_can('gsc_submit_business')) {
@@ -232,7 +232,9 @@ add_action('admin_post_gsc_submit_profile', static function (): void {
         $query['editar'] = $id;
     }
     gsc_redirect(gsc_route('painel', $query));
-});
+}
+
+add_action('admin_post_gsc_submit_profile', 'gsc_submit_profile_request');
 
 add_filter('wp_insert_post_data', static function (array $data, array $requested): array {
     if ($data['post_type'] === GSC_BUSINESS && $data['post_status'] === 'publish') {
@@ -251,8 +253,7 @@ function gsc_listing_form(int $id = 0): void {
     <section class="gsc-panel">
         <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
         <p><?php echo $id && $item->post_status === 'publish' ? 'As alterações voltam para revisão. O perfil sai da busca temporariamente após o envio.' : 'Comece com o nome e a categoria. Você pode complementar o perfil antes de enviar.'; ?></p>
-        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post" enctype="multipart/form-data">
-            <input type="hidden" name="action" value="gsc_submit_profile">
+        <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('submit_profile')); ?>" method="post" enctype="multipart/form-data">
             <input type="hidden" name="listing" value="<?php echo esc_attr($id); ?>">
             <?php wp_nonce_field('gsc_submit_profile_' . $id); ?>
             <label>Nome do negócio ou serviço <input name="title" required maxlength="100" value="<?php echo esc_attr($item->post_title ?? ''); ?>"></label>
@@ -329,8 +330,8 @@ add_shortcode('gsc_dashboard', static function (): string {
     <section class="gsc-panel">
         <h2>Sua conta</h2>
         <p><?php echo esc_html($user->user_email); ?></p>
-        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-            <?php gsc_action_form('gsc_update_account'); ?>
+        <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('update_account')); ?>" method="post">
+            <?php wp_nonce_field('gsc_update_account'); ?>
             <label>Seu nome <input name="name" required maxlength="100" value="<?php echo esc_attr($user->display_name); ?>"></label>
             <button class="gsc-button gsc-button--outline" type="submit">Salvar nome</button>
         </form>

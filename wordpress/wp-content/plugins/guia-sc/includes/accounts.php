@@ -221,17 +221,26 @@ foreach (['register', 'login', 'recover'] as $gsc_action) {
 }
 unset($gsc_action);
 
-function gsc_account_action_url(string $action): string {
+function gsc_form_action_url(string $action): string {
     return add_query_arg('gsc_account', $action, home_url('/index.php'));
 }
 
 add_action('template_redirect', static function (): void {
     $action = gsc_input($_GET, 'gsc_account');
-    $handlers = [
+    $guest_handlers = [
         'register' => 'gsc_register_user',
         'login' => 'gsc_login_user',
         'recover' => 'gsc_recover_user',
         'reset' => 'gsc_reset_user',
+    ];
+    $member_handlers = [
+        'submit_profile' => 'gsc_submit_profile_request',
+        'update_account' => 'gsc_update_account_user',
+        'start_payment' => 'gsc_start_payment',
+    ];
+    $handlers = $guest_handlers + $member_handlers + [
+        'subscribe' => 'gsc_subscribe',
+        'contact_preference' => 'gsc_contact_preference',
     ];
     if (!isset($handlers[$action])) {
         return;
@@ -243,8 +252,11 @@ add_action('template_redirect', static function (): void {
         header('Allow: POST');
         wp_die('Método não permitido.', '', ['response' => 405]);
     }
-    if (is_user_logged_in()) {
+    if (isset($guest_handlers[$action]) && is_user_logged_in()) {
         gsc_redirect(gsc_next_url());
+    }
+    if (isset($member_handlers[$action]) && !is_user_logged_in()) {
+        wp_die('Entre em sua conta do Guia.', '', ['response' => 403]);
     }
     $handlers[$action]();
 }, 0);
@@ -444,7 +456,7 @@ function gsc_account_form(string $mode): string {
     ]);
     if ($reset) {
         ?>
-        <form class="gsc-form" action="<?php echo esc_url(gsc_account_action_url('reset')); ?>" method="post">
+        <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('reset')); ?>" method="post">
             <?php wp_nonce_field('gsc_reset'); ?>
             <input type="hidden" name="chave" value="<?php echo esc_attr($reset[0]); ?>">
             <input type="hidden" name="conta" value="<?php echo esc_attr($reset[1]); ?>">
@@ -459,7 +471,7 @@ function gsc_account_form(string $mode): string {
         echo '<p class="gsc-notice">O link de recuperação expirou ou já foi usado. Solicite um novo.</p>';
     }
     ?>
-    <form class="gsc-form" action="<?php echo esc_url(gsc_account_action_url($mode)); ?>" method="post">
+    <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url($mode)); ?>" method="post">
         <?php wp_nonce_field('gsc_' . $mode); ?>
         <input type="hidden" name="redirect_to" value="<?php echo esc_attr($next); ?>">
         <div class="gsc-honeypot" aria-hidden="true"><label>Fax <input name="fax" tabindex="-1" autocomplete="off"></label></div>
@@ -478,8 +490,8 @@ function gsc_account_form(string $mode): string {
     </form>
     <div class="gsc-actions">
         <?php if (!$recover && gsc_google_configured()) : ?>
-            <?php if ($new) : ?><p class="gsc-help">Ao criar a conta com Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p><?php endif; ?>
-            <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, false, $new)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Entrar com Google'; ?></a>
+            <p class="gsc-help"><?php if (!$new) : ?>No primeiro acesso, o Guia cria seu cadastro. <?php endif; ?>Ao criar uma conta com Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p>
+            <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, register: true)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Continuar com Google'; ?></a>
         <?php endif; ?>
         <?php if (!$new && !$recover) : ?><a href="<?php echo esc_url(gsc_route('recuperar-senha')); ?>">Esqueci minha senha</a><?php endif; ?>
         <a href="<?php echo esc_url(gsc_route($new || $recover ? 'entrar' : 'cadastro', ['redirect_to' => $next])); ?>"><?php echo $new || $recover ? 'Voltar ao login' : 'Criar uma conta'; ?></a>
@@ -492,11 +504,13 @@ add_shortcode('gsc_register', static fn (): string => gsc_account_form('register
 add_shortcode('gsc_login', static fn (): string => gsc_account_form('login'));
 add_shortcode('gsc_recover', static fn (): string => gsc_account_form('recover'));
 
-add_action('admin_post_gsc_update_account', static function (): void {
+function gsc_update_account_user(): never {
     check_admin_referer('gsc_update_account');
     $name = sanitize_text_field(gsc_input($_POST, 'name'));
     if ($name !== '') {
         wp_update_user(['ID' => get_current_user_id(), 'display_name' => $name]);
     }
     gsc_redirect(gsc_route('painel', ['aviso' => 'conta']));
-});
+}
+
+add_action('admin_post_gsc_update_account', 'gsc_update_account_user');

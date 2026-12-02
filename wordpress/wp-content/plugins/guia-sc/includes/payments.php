@@ -196,7 +196,7 @@ function gsc_mp_checkout(object $order): string|WP_Error {
     return $url;
 }
 
-add_action('admin_post_gsc_start_payment', static function (): void {
+function gsc_start_payment(): never {
     check_admin_referer('gsc_start_payment');
     $listing = absint(gsc_input($_POST, 'listing'));
     $method = sanitize_key(gsc_input($_POST, 'method'));
@@ -236,7 +236,9 @@ add_action('admin_post_gsc_start_payment', static function (): void {
         exit;
     }
     gsc_redirect(add_query_arg('aviso', is_wp_error($result) ? 'pagamento' : 'pendente', $url));
-});
+}
+
+add_action('admin_post_gsc_start_payment', 'gsc_start_payment');
 
 function gsc_confirm_payment(object $original, string $payment_id, int $paid_at): bool|WP_Error {
     $result = gsc_payment_lock((int) $original->listing_id, static function () use ($original, $payment_id, $paid_at) {
@@ -368,8 +370,8 @@ add_shortcode('gsc_checkout', static function (): string {
     <?php foreach ($methods as $method => $label) : ?>
         <section class="gsc-panel"><h3><?php echo esc_html($label); ?></h3>
         <p><?php echo esc_html(gsc_plan_price() . ' por ' . gsc_options()['premium_days'] . ' dias de destaque. Renovação por novo pagamento.'); ?></p>
-        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post" enctype="multipart/form-data">
-            <?php gsc_action_form('gsc_start_payment'); ?>
+        <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('start_payment')); ?>" method="post" enctype="multipart/form-data">
+            <?php wp_nonce_field('gsc_start_payment'); ?>
             <input type="hidden" name="listing" value="<?php echo esc_attr($listing); ?>">
             <input type="hidden" name="method" value="<?php echo esc_attr($method); ?>">
             <?php if ($method === 'pix') : ?>
