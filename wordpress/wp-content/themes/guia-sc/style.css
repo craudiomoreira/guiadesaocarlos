@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.1
+Version: 1.0.2
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -288,6 +288,39 @@ ul.page-numbers { display: flex; flex-wrap: wrap; gap: .8rem; padding-inline-sta
 .gsc-consent button { min-height: 32px; background: transparent; color: var(--gsc-accent-strong); border: none; text-decoration: underline; padding-inline: .25rem; }
 .gsc-consent button[data-gsc-decision] { text-decoration: none; border: 1px solid #d1c6f5; border-radius: 7px; padding: .35rem .65rem; margin-top: .4rem; }
 
+.gsc-home-shortcut {
+    width: min(calc(100% - 44px), var(--gsc-inner));
+    margin: 0 auto .75rem;
+    padding: .375rem .75rem;
+    border: 1px solid var(--gsc-line);
+    border-radius: 12px;
+    background: var(--gsc-lavender);
+    font-size: .94rem;
+}
+.gsc-home-shortcut__summary, .gsc-home-shortcut__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 .75rem;
+}
+.gsc-home-shortcut__summary { justify-content: space-between; }
+.gsc-home-shortcut__actions button {
+    min-height: 44px;
+    padding: 0 .25rem;
+    background: transparent;
+    border: 0;
+    color: var(--gsc-muted);
+}
+.gsc-home-shortcut__actions .gsc-home-shortcut__toggle {
+    color: var(--gsc-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.gsc-home-shortcut__steps { border-top: 1px solid var(--gsc-line); padding: .7rem .25rem .45rem; }
+.gsc-home-shortcut__steps p { margin-bottom: .65rem; }
+.gsc-home-shortcut__steps ol { margin: .3rem 0 0; padding-inline-start: 1.3rem; }
+.gsc-home-shortcut__steps li + li { margin-top: .3rem; }
+
 @media (max-width: 1060px) {
     .gsc-header__actions { gap: .6rem; }
     .gsc-shortcut { padding: .65rem; gap: .55rem; }
@@ -308,7 +341,7 @@ ul.page-numbers { display: flex; flex-wrap: wrap; gap: .8rem; padding-inline-sta
 @media (max-width: 660px) {
     .gsc-site { width: 100%; margin: 0; padding: 0 9px; border: 0; border-radius: 0; }
     html { scrollbar-gutter: auto; }
-    .gsc-header, .gsc-home-content, .gsc-content, .gsc-footer { width: calc(100% - 18px); }
+    .gsc-header, .gsc-home-content, .gsc-content, .gsc-footer, .gsc-home-shortcut { width: calc(100% - 18px); }
     .gsc-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
     .gsc-header__actions { grid-column: 1 / -1; width: 100%; justify-content: space-between; margin-left: 0; }
     .gsc-header__actions .gsc-button { min-height: 42px; }

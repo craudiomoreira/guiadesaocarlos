@@ -12,6 +12,7 @@
     </div>
     <div class="gsc-footer__bottom">
         <span>© <?php echo esc_html(wp_date('Y')); ?> <?php echo esc_html(gsc_theme_name()); ?></span>
+        <a href="<?php echo esc_url(home_url('/#atalho-guia')); ?>" data-gsc-home-shortcut-link hidden>Adicionar Guia à tela inicial</a>
         <?php if (function_exists('gsc_options')) : ?>
         <div class="gsc-consent" data-gsc-consent>
             <button type="button" data-gsc-edit-consent hidden>Preferências de privacidade</button>

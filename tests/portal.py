@@ -56,6 +56,49 @@ def ensure_fits(page):
     assert page.locator("main h1").count() == 1, page.url
 
 
+def check_mobile_shortcut(browser, devices, home, explore, login):
+    for device, instruction in (("Pixel 7", "Criar atalho"), ("iPhone 13", "Adicionar à Tela de Início")):
+        context = browser.new_context(**devices[device])
+        page = context.new_page()
+        page.goto(explore, wait_until="domcontentloaded")
+        notice = page.get_by_role("complementary", name="Atalho para o Guia", include_hidden=True)
+        expect(notice).to_be_visible()
+        page.get_by_role("button", name="Como adicionar").click()
+        expect(page.get_by_text(instruction, exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Abrir a página inicial do Guia")).to_be_visible()
+        ensure_fits(page)
+
+        page.get_by_role("link", name="Abrir a página inicial do Guia").click()
+        expect(page).to_have_url(home)
+        expect(page.get_by_text(instruction, exact=True)).to_be_visible()
+        page.get_by_role("button", name="Agora não").click()
+        expect(notice).to_be_hidden()
+        page.reload(wait_until="domcontentloaded")
+        expect(notice).to_be_hidden()
+        page.get_by_role("link", name="Adicionar Guia à tela inicial").click()
+        expect(page.get_by_text(instruction, exact=True)).to_be_visible()
+        ensure_fits(page)
+
+        page.goto(login, wait_until="domcontentloaded")
+        expect(notice).to_have_count(0)
+        context.close()
+
+    context = browser.new_context(**devices["iPhone 13"])
+    context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
+    page = context.new_page()
+    page.goto(home, wait_until="domcontentloaded")
+    expect(page.locator("[data-gsc-home-shortcut]")).to_be_hidden()
+    expect(page.locator("[data-gsc-home-shortcut-link]")).to_be_hidden()
+    context.close()
+
+    page = browser.new_page(viewport={"width": 390, "height": 920})
+    page.goto(home, wait_until="domcontentloaded")
+    expect(page.locator("[data-gsc-home-shortcut]")).to_be_hidden()
+    expect(page.locator("[data-gsc-home-shortcut-link]")).to_be_hidden()
+    page.close()
+    print("OK: aviso por sistema, instruções, dispensa persistente, rodapé e modo independente")
+
+
 def main(browser):
     for width in (320, 390, 430, 1440):
         page = browser.new_page(viewport={"width": width, "height": 920})
@@ -254,6 +297,7 @@ if __name__ == "__main__":
             if CHROME:
                 config["executable_path"] = CHROME
             browser = playwright.chromium.launch(**config)
+            check_mobile_shortcut(browser, playwright.devices, BASE + "/", BASE + "/explorar/", BASE + "/entrar/")
             main(browser)
     finally:
         wp("cleanup")
