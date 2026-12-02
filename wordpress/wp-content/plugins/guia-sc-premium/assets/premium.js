@@ -15,6 +15,7 @@
     let refresh;
     let deadline = Infinity;
     let loading = false;
+    let opened = false;
 
     function select(index, announce = false) {
         active = (index + cards.length) % cards.length;
@@ -45,14 +46,23 @@
         loading = true;
         clearTimeout(refresh);
         try {
-            const response = await fetch(section.dataset.gscPremium, { cache: 'no-store', credentials: 'omit' });
+            const url = new URL(section.dataset.gscPremium, location.href);
+            if (!opened) url.searchParams.set('new_visit', '1');
+            const response = await fetch(url, { cache: 'no-store', credentials: 'omit' });
             if (!response.ok) throw new Error('Campanhas indisponíveis');
             const data = await response.json();
+            const previousCampaign = cards[active]?.dataset.gscCampaign;
             content.innerHTML = data.slides.join('');
             cards = [...content.querySelectorAll('.gsc-premium-slide')];
             section.hidden = cards.length === 0;
             controls.hidden = cards.length < 2;
-            if (cards.length) select(0);
+            if (cards.length) {
+                const start = opened
+                    ? cards.findIndex(card => card.dataset.gscCampaign === previousCampaign)
+                    : data.start_index ?? 0;
+                select(Math.max(0, start));
+            }
+            opened = true;
             if (data.refresh_in === null) {
                 deadline = Infinity;
             } else {

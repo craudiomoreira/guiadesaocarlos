@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos — Destaques Premium
  * Description: Campanhas com fotos, ordem e período de exibição na página inicial.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires at least: 6.6
  * Requires PHP: 8.1
  */
@@ -10,7 +10,7 @@
 defined('ABSPATH') || exit;
 
 const GSC_PREMIUM_SLIDE = 'gsc_premium_slide';
-const GSC_PREMIUM_VERSION = '1.0.1';
+const GSC_PREMIUM_VERSION = '1.0.2';
 
 add_action('init', static function (): void {
     register_post_type(GSC_PREMIUM_SLIDE, [
@@ -78,7 +78,7 @@ function gsc_premium_period(array $campaign): ?array {
         ? [$start->getTimestamp(), $last->modify('+1 day')->getTimestamp()] : null;
 }
 
-function gsc_premium_render_slide(WP_Post $business, array $campaign, int $image): string {
+function gsc_premium_render_slide(int $id, WP_Post $business, array $campaign, int $image): string {
     $name = get_the_title($business);
     $public = function_exists('gsc_public_business') ? gsc_public_business($business->ID) : [];
     $instagram = $public['contact']['instagram'] ?? '';
@@ -86,7 +86,7 @@ function gsc_premium_render_slide(WP_Post $business, array $campaign, int $image
     $scale = min(150, max(100, (int) $campaign['zoom'])) / 100;
     ob_start();
     ?>
-    <article class="gsc-premium-slide" hidden>
+    <article class="gsc-premium-slide" data-gsc-campaign="<?php echo esc_attr($id); ?>" hidden>
         <div class="gsc-premium-slide__copy">
             <div class="gsc-premium-slide__brand">
                 <?php if ($campaign['logo']) {
@@ -125,7 +125,7 @@ function gsc_premium_public_slides(int $now): array {
             continue;
         }
         if ($period[0] <= $now) {
-            $slides[] = gsc_premium_render_slide($business, $campaign, $image);
+            $slides[] = gsc_premium_render_slide($post->ID, $business, $campaign, $image);
         }
         $change = $period[0] > $now ? $period[0] : $period[1];
         $next = $next === null ? $change : min($next, $change);
@@ -133,12 +133,40 @@ function gsc_premium_public_slides(int $now): array {
     return ['slides' => $slides, 'refresh_in' => $next === null ? null : $next - $now];
 }
 
+function gsc_premium_next_start(int $count): int {
+    if ($count < 2) {
+        return 0;
+    }
+    global $wpdb;
+    $option = 'gsc_premium_opening_turn';
+    $advance = $wpdb->prepare(
+        'UPDATE %i SET option_value = LAST_INSERT_ID(CAST(option_value AS UNSIGNED) + 1) WHERE option_name = %s',
+        $wpdb->options,
+        $option
+    );
+    $updated = $wpdb->query($advance);
+    if ($updated === 0) {
+        add_option($option, '0', '', false);
+        $updated = $wpdb->query($advance);
+    }
+    if ($updated !== 1) {
+        return 0;
+    }
+    // Read the value assigned to this connection, even when visits overlap.
+    $turn = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
+    return max(0, $turn - 1) % $count;
+}
+
 add_action('rest_api_init', static function (): void {
     register_rest_route('gsc-premium/v1', '/slides', [
         'methods' => WP_REST_Server::READABLE,
         'permission_callback' => '__return_true',
-        'callback' => static function (): WP_REST_Response {
-            $response = new WP_REST_Response(gsc_premium_public_slides(time()));
+        'args' => ['new_visit' => ['type' => 'boolean', 'default' => false]],
+        'callback' => static function (WP_REST_Request $request): WP_REST_Response {
+            $payload = gsc_premium_public_slides(time());
+            $payload['start_index'] = $request->get_method() === 'GET' && $request->get_param('new_visit')
+                ? gsc_premium_next_start(count($payload['slides'])) : 0;
+            $response = new WP_REST_Response($payload);
             $response->header('Cache-Control', 'no-store, max-age=0');
             return $response;
         },

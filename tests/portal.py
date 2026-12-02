@@ -135,16 +135,30 @@ def check_premium(browser):
     page = browser.new_page(viewport={"width": 320, "height": 900}, reduced_motion="reduce")
     response = page.request.get(BASE + "/index.php?rest_route=/gsc-premium/v1/slides")
     assert response.ok and "no-store" in response.headers["cache-control"]
-    assert len(response.json()["slides"]) == 2
+    assert len(response.json()["slides"]) == 2 and response.json()["start_index"] == 0
     page.goto(BASE + "/")
-    expect(page.get_by_role("heading", name=f"Primeiro {SUFFIX}")).to_be_visible()
+    active = page.locator(".gsc-premium-slide:not([hidden]) h3")
+    opening = active.inner_text()
+    titles = {f"Primeiro {SUFFIX}", f"Segundo {SUFFIX}"}
+    assert opening in titles
+    other_opening = (titles - {opening}).pop()
     expect(page.get_by_role("heading", name=f"Agendado {SUFFIX}")).to_have_count(0)
     expect(page.get_by_role("heading", name=f"Expirado {SUFFIX}")).to_have_count(0)
     expect(page.get_by_role("button", name="Iniciar rotação")).to_be_visible()
     page.get_by_role("button", name="Próximo destaque").click()
-    expect(page.get_by_role("heading", name=f"Segundo {SUFFIX}")).to_be_visible()
+    expect(active).to_have_text(other_opening)
+    with page.expect_response(lambda result: "gsc-premium/v1/slides" in result.url or "gsc-premium%2Fv1%2Fslides" in result.url) as refresh:
+        page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
+    assert "new_visit" not in parse_qs(urlparse(refresh.value.url).query)
+    expect(active).to_have_text(other_opening)
     ensure_fits(page)
     page.close()
+
+    for title in (other_opening, opening):
+        arrival = browser.new_page(reduced_motion="reduce")
+        arrival.goto(BASE + "/")
+        expect(arrival.locator(".gsc-premium-slide:not([hidden]) h3")).to_have_text(title)
+        arrival.close()
 
     admin = browser.new_page(viewport={"width": 1280, "height": 900})
     admin_login(admin, "administrator")
@@ -170,9 +184,9 @@ def check_premium(browser):
     expect(admin.get_by_text("Ordem salva.")).to_be_visible()
     expect(order.locator("li").first).to_contain_text(f"Segundo {SUFFIX}")
     admin.goto(BASE + "/")
-    expect(admin.get_by_role("heading", name=f"Segundo {SUFFIX}")).to_be_visible()
+    expect(admin.locator(".gsc-premium-slide h3")).to_have_text([f"Segundo {SUFFIX}", f"Primeiro {SUFFIX}"])
     admin.close()
-    print("OK: agendamento Premium, navegação no celular, atalhos de duração e reordenação persistida")
+    print("OK: agendamento, abertura alternada entre visitas, atualização sem avanço e reordenação persistida")
 
 
 def main(browser):
