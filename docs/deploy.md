@@ -11,7 +11,7 @@
 
 O comando python scripts/deploy.py --apply prepara um backup atual, instala somente os três pacotes inventariados, lê os arquivos remotos pelo conector e compara os SHA-256 antes de ativá-los. Mantém o tema e as opções anteriores para reversão. Conteúdo padrão reconhecível do instalador WordPress pode voltar a rascunho. O backup SQL fica em .local/backups, protegido por DPAPI e legível somente pela conta Windows que o criou. O conector fornece um dump lógico. Para uma instalação com tráfego ou dados existentes, mantenha também um snapshot completo do host e confirme a estratégia de restauração.
 
-Após a ativação, o script pede a renovação das regras e a limpeza do cache WordPress. Confere URLs públicas, registro, redirecionamento do painel, mapa, agenda, categorias, REST, sitemap e quatro assets públicos. Se houver CDN externa, use o controle de purge autorizado da hospedagem e compare a origem com as URLs públicas. A evidência do script fica em .local/deploy.json.
+Após a ativação, o script pede a renovação das regras e a limpeza do cache WordPress. Em Apache ou LiteSpeed, se o bloco gerenciado do WordPress ainda estiver vazio, instala as regras oficiais para encaminhar URLs legíveis. O .htaccess original também fica criptografado para reversão. Confere URLs públicas, registro, redirecionamento do painel, mapa, agenda, categorias, REST, sitemap e quatro assets públicos. Se houver CDN externa, use o controle de purge autorizado da hospedagem e compare a origem com as URLs públicas. A evidência do script fica em .local/deploy.json.
 
 ## Reversão
 

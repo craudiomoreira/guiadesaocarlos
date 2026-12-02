@@ -136,6 +136,44 @@ def post_status(endpoint, kind, record, status):
         raise RuntimeError("Estado do conteúdo não confirmado.")
 
 
+def connector_file(endpoint, path):
+    value = endpoint("/fs", query={"path": path, "base64": "1"})
+    return base64.b64decode(value["content"], validate=True)
+
+
+def replace_connector_file(endpoint, path, content):
+    endpoint("/fs", method="POST", payload={
+        "path": path, "content": base64.b64encode(content).decode("ascii"), "base64": True,
+    })
+    if connector_file(endpoint, path) != content:
+        raise RuntimeError(f"Arquivo remoto divergente após gravação: {path}.")
+
+
+def wordpress_rewrite_file(content):
+    marker = rb"(?ms)^# BEGIN WordPress(\r?\n)(.*?)^# END WordPress(?:\r?\n|$)"
+    blocks = list(re.finditer(marker, content))
+    if len(blocks) != 1:
+        raise RuntimeError("O .htaccess não tem um único bloco gerenciado pelo WordPress.")
+    block = blocks[0]
+    newline, body = block.groups()
+    if b"RewriteEngine On" in body and b"RewriteRule . /index.php [L]" in body:
+        return content
+    if any(line.strip() and not line.lstrip().startswith(b"#") for line in body.splitlines()):
+        raise RuntimeError("O bloco WordPress contém regras próprias que exigem revisão.")
+    rules = (
+        b"<IfModule mod_rewrite.c>",
+        b"RewriteEngine On",
+        b"RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
+        b"RewriteBase /",
+        rb"RewriteRule ^index\.php$ - [L]",
+        b"RewriteCond %{REQUEST_FILENAME} !-f",
+        b"RewriteCond %{REQUEST_FILENAME} !-d",
+        b"RewriteRule . /index.php [L]",
+        b"</IfModule>",
+    )
+    return content[:block.end(2)] + newline.join(rules) + newline + content[block.end(2):]
+
+
 def public(path):
     url = ORIGIN + path
     for _ in range(5):
@@ -146,11 +184,9 @@ def public(path):
     raise RuntimeError(f"Redirecionamentos excessivos em {path}.")
 
 
-def encrypted_backup(result):
-    data = base64.b64decode(result["base64"], validate=True)
-    if len(data) != int(result["bytes"]) or b"CREATE TABLE" not in data or b"INSERT INTO" not in data:
-        raise RuntimeError("O backup retornado não contém um dump íntegro.")
-    destination = ROOT / ".local/backups" / datetime.now(UTC).strftime("guia-sc-%Y%m%d-%H%M%S.sql.dpapi")
+def protect_backup(data, extension):
+    stamp = datetime.now(UTC).strftime("guia-sc-%Y%m%d-%H%M%S")
+    destination = ROOT / ".local/backups" / f"{stamp}.{extension}.dpapi"
     destination.parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, GSC_BACKUP_DEST=str(destination))
     code = """
@@ -169,11 +205,18 @@ def encrypted_backup(result):
     encoded = base64.b64encode(code.encode("utf-16le")).decode("ascii")
     process = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-        input=result["base64"], text=True, capture_output=True, env=env, check=False,
+        input=base64.b64encode(data).decode("ascii"), text=True, capture_output=True, env=env, check=False,
     )
     if process.returncode or not destination.is_file():
         raise RuntimeError("Não foi possível salvar e validar o backup criptografado.")
     return destination
+
+
+def encrypted_backup(result):
+    data = base64.b64decode(result["base64"], validate=True)
+    if len(data) != int(result["bytes"]) or b"CREATE TABLE" not in data or b"INSERT INTO" not in data:
+        raise RuntimeError("O backup retornado não contém um dump íntegro.")
+    return protect_backup(data, "sql")
 
 
 def smoke(release):
@@ -299,8 +342,10 @@ def main():
     persist()
     export = api("/db/export")
     report["backup"] = str(encrypted_backup(export).relative_to(ROOT))
+    original_rewrite = connector_file(api, ".htaccess")
+    report["rewrite_backup"] = str(protect_backup(original_rewrite, "htaccess").relative_to(ROOT))
     persist()
-    print("Backup do banco confirmado e guardado com criptografia do usuário Windows.", flush=True)
+    print("Backups do banco e das regras do servidor confirmados e criptografados.", flush=True)
 
     try:
         if not args.resume:
@@ -313,8 +358,7 @@ def main():
         confirmed = 0
         for unit in release.values():
             for entry in unit["files"]:
-                file = api("/fs", query={"path": entry["path"], "base64": "1"})
-                if sha(base64.b64decode(file["content"], validate=True)) != entry["sha256"]:
+                if sha(connector_file(api, entry["path"])) != entry["sha256"]:
                     raise RuntimeError(f"Hash remoto divergente: {entry['path']}.")
                 confirmed += 1
         report["verified_files"] = confirmed
@@ -335,6 +379,12 @@ def main():
             post_status(api, kind, record, "draft")
         report["stock_drafted"] = len(stock)
         api("/maintenance", method="POST", payload={"action": "all"})
+        current_rewrite = connector_file(api, ".htaccess")
+        prepared_rewrite = wordpress_rewrite_file(current_rewrite)
+        if prepared_rewrite != current_rewrite:
+            replace_connector_file(api, ".htaccess", prepared_rewrite)
+            api("/maintenance", method="POST", payload={"action": "clear_cache"})
+        report["rewrite_updated"] = connector_file(api, ".htaccess") != original_rewrite
         report["public"] = smoke(release)
         if api("/info").get("theme", {}).get("stylesheet") != "guia-sc":
             raise RuntimeError("O tema ativo diverge da release.")
@@ -373,6 +423,11 @@ def main():
         except Exception:
             failures.append("/posts")
         reverse("/maintenance", {"action": "all"})
+        try:
+            if connector_file(api, ".htaccess") != original_rewrite:
+                replace_connector_file(api, ".htaccess", original_rewrite)
+        except Exception:
+            failures.append(".htaccess")
         report["status"] = "rollback_incomplete" if failures else "rollback_done"
         report["rollback_failures"] = failures
         persist()
