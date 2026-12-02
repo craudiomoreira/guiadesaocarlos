@@ -93,7 +93,7 @@
   },
   "themes/guia-sc": {
     "package": "themes-guia-sc.zip",
-    "sha256": "ae8bdaac7ec8f9ebd278969677b7de65b6bc880f71fe59ee5dcd7fd3cbc793a6",
+    "sha256": "42894019dac140c3f1967dbcbeffd434b5c3231e249647d70df1f2b7afd4c586",
     "files": [
       {
         "path": "themes/guia-sc/404.php",
@@ -144,6 +144,11 @@
         "path": "themes/guia-sc/page.php",
         "sha256": "bbfaf56f1c685e6ead804dacff409e4e1b2daaf28bc8e72f288f813b5712cc97",
         "size": 583
+      },
+      {
+        "path": "themes/guia-sc/screenshot.jpg",
+        "sha256": "e316bc394e272e76c47bfc5c75066fcf724eb9cb64d323b1838a8e157c9f34d1",
+        "size": 180729
       },
       {
         "path": "themes/guia-sc/single-gsc_evento.php",
