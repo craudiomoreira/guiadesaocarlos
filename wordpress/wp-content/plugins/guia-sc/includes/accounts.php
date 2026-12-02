@@ -196,7 +196,7 @@ function gsc_reset_request(array $source): array {
     return is_wp_error($user) || !in_array(GSC_ADVERTISER, $user->roles, true) ? [] : [$key, $login, $user];
 }
 
-add_action('admin_post_nopriv_gsc_reset', static function (): void {
+function gsc_reset_user(): never {
     check_admin_referer('gsc_reset');
     $reset = gsc_reset_request($_POST);
     if (!$reset || !gsc_limit_requests('reset', 8)) {
@@ -209,7 +209,9 @@ add_action('admin_post_nopriv_gsc_reset', static function (): void {
     }
     reset_password($user, $password);
     gsc_redirect(gsc_route('entrar', ['aviso' => 'redefinida']));
-});
+}
+
+add_action('admin_post_nopriv_gsc_reset', 'gsc_reset_user');
 
 foreach (['register', 'login', 'recover'] as $gsc_action) {
     add_action('admin_post_nopriv_gsc_' . $gsc_action, 'gsc_' . $gsc_action . '_user');
@@ -218,6 +220,34 @@ foreach (['register', 'login', 'recover'] as $gsc_action) {
     });
 }
 unset($gsc_action);
+
+function gsc_account_action_url(string $action): string {
+    return add_query_arg('gsc_account', $action, home_url('/index.php'));
+}
+
+add_action('template_redirect', static function (): void {
+    $action = gsc_input($_GET, 'gsc_account');
+    $handlers = [
+        'register' => 'gsc_register_user',
+        'login' => 'gsc_login_user',
+        'recover' => 'gsc_recover_user',
+        'reset' => 'gsc_reset_user',
+    ];
+    if (!isset($handlers[$action])) {
+        return;
+    }
+    // The hosting provider protects /wp-admin. Submit visitor forms on the public site.
+    nocache_headers();
+    header('Referrer-Policy: no-referrer');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header('Allow: POST');
+        wp_die('Método não permitido.', '', ['response' => 405]);
+    }
+    if (is_user_logged_in()) {
+        gsc_redirect(gsc_next_url());
+    }
+    $handlers[$action]();
+}, 0);
 
 add_action('template_redirect', static function (): void {
     if (is_page(['painel', 'checkout']) && !is_user_logged_in()) {
@@ -414,8 +444,8 @@ function gsc_account_form(string $mode): string {
     ]);
     if ($reset) {
         ?>
-        <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-            <?php gsc_action_form('gsc_reset'); ?>
+        <form class="gsc-form" action="<?php echo esc_url(gsc_account_action_url('reset')); ?>" method="post">
+            <?php wp_nonce_field('gsc_reset'); ?>
             <input type="hidden" name="chave" value="<?php echo esc_attr($reset[0]); ?>">
             <input type="hidden" name="conta" value="<?php echo esc_attr($reset[1]); ?>">
             <label>Nova senha <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
@@ -429,8 +459,8 @@ function gsc_account_form(string $mode): string {
         echo '<p class="gsc-notice">O link de recuperação expirou ou já foi usado. Solicite um novo.</p>';
     }
     ?>
-    <form class="gsc-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-        <?php gsc_action_form('gsc_' . $mode); ?>
+    <form class="gsc-form" action="<?php echo esc_url(gsc_account_action_url($mode)); ?>" method="post">
+        <?php wp_nonce_field('gsc_' . $mode); ?>
         <input type="hidden" name="redirect_to" value="<?php echo esc_attr($next); ?>">
         <div class="gsc-honeypot" aria-hidden="true"><label>Fax <input name="fax" tabindex="-1" autocomplete="off"></label></div>
         <?php if ($new) : ?><label>Seu nome <input name="name" required autocomplete="name" maxlength="100"></label><?php endif; ?>

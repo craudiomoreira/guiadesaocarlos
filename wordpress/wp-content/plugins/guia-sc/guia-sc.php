@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos
  * Description: Diretório local, contas, moderação, mapa e serviços do Guia de São Carlos.
- * Version: 1.1.4
+ * Version: 1.1.5
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Text Domain: guia-sc
@@ -10,7 +10,7 @@
 
 defined('ABSPATH') || exit;
 
-define('GSC_VERSION', '1.1.4');
+define('GSC_VERSION', '1.1.5');
 define('GSC_PLUGIN', __FILE__);
 
 foreach (['core', 'directory', 'google-oauth', 'accounts', 'address', 'hours', 'moderation', 'geo', 'payments', 'plans', 'gmail', 'notifications', 'metrics'] as $gsc_module) {

@@ -1,7 +1,7 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "b9d264b8ca8334802d10385ea2e64982b1cc84e6f51bb748f93a948c06a122b7",
+    "sha256": "bedf3ee0174b09d766f3979b12df6f0a57d395265e24d9794064196776c7358a",
     "files": [
       {
         "path": "plugins/guia-sc/assets/address.js",
@@ -35,13 +35,13 @@
       },
       {
         "path": "plugins/guia-sc/guia-sc.php",
-        "sha256": "62ef8a7e8ab1a8ccbd751d5f6ef6f5f93d169bb9f9bbe1620b65138ccf15ebce",
+        "sha256": "133ed8c91877077d1d99a60793f3fd5cd30a3e6cc4532fb98238ccfd79185345",
         "size": 644
       },
       {
         "path": "plugins/guia-sc/includes/accounts.php",
-        "sha256": "9293913ebc4255361dc1689b40a14ad756975ba353885484926970ce53410b87",
-        "size": 22036
+        "sha256": "00a68ae35ca173ed9823a6c75cc5feaaed411f4551d0e42eb852c33a0a978932",
+        "size": 22977
       },
       {
         "path": "plugins/guia-sc/includes/address.php",

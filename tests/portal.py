@@ -51,6 +51,14 @@ def admin_login(page, role):
     expect(page).not_to_have_url(re.compile(r"/wp-login\.php"))
 
 
+def expect_account_action(page, action):
+    form = page.locator("form.gsc-form")
+    expect(form).to_have_attribute("method", "post")
+    target = urlparse(form.get_attribute("action"))
+    assert target.netloc == urlparse(BASE).netloc
+    assert target.path == "/index.php" and parse_qs(target.query) == {"gsc_account": [action]}
+
+
 def ensure_fits(page):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), page.url
     assert page.locator("main h1").count() == 1, page.url
@@ -225,6 +233,7 @@ def main(browser):
     mod = browser.new_page(viewport={"width": 1280, "height": 900})
     owner.goto(BASE + "/cadastro/")
     expect(owner.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
+    expect_account_action(owner, "register")
     owner.locator('input[name="name"]').fill("Anunciante de teste")
     owner.locator('input[name="email"]').fill(EMAIL)
     owner.locator('input[name="password"]').fill(PASSWORD)
@@ -362,6 +371,7 @@ def main(browser):
 
     other = browser.new_page()
     other.goto(BASE + "/entrar/?redirect_to=https://example.test/externo/")
+    expect_account_action(other, "login")
     other.locator('input[name="email"]').fill(f"gsc_qa_gsc_advertiser_{SUFFIX}@guia-sc.test")
     other.locator('input[name="password"]').fill(PASSWORD)
     other.get_by_role("button", name="Entrar", exact=True).click()
@@ -375,12 +385,14 @@ def main(browser):
     print("OK: acesso por registro, checkout protegido e redirecionamento interno")
 
     anon.goto(BASE + "/recuperar-senha/")
+    expect_account_action(anon, "recover")
     anon.locator('input[name="email"]').fill(EMAIL)
     anon.get_by_role("button", name="Enviar link de recuperação").click()
     expect(anon.get_by_text("Se houver uma conta")).to_be_visible()
     recovery = re.search(r"^RECOVERY:(\S+)", wp("recovery"), re.MULTILINE).group(1)
     assert urlparse(recovery).hostname in {"127.0.0.1", "localhost"}
     anon.goto(recovery)
+    expect_account_action(anon, "reset")
     new_password = secrets.token_urlsafe(24)
     anon.locator('input[name="password"]').fill(new_password)
     anon.locator('input[name="password_confirm"]').fill(new_password)

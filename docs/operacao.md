@@ -53,3 +53,5 @@ A aquisição de contatos usa inscrição com confirmação. Em **Campanhas do G
 ## Cache e privacidade
 
 Exclua do cache da hospedagem e da CDN as rotas de cadastro, login, recuperação, painel, checkout, contato, retorno OAuth, mapa, perfis de negócio e o tráfego autenticado. A exclusão do mapa e dos perfis faz a retirada de uma autorização de localização valer na próxima visita. Configure retenção para contatos, comprovantes, logs e backups conforme a operação. A retirada do consentimento de métricas fica disponível no rodapé.
+
+Os formulários públicos de conta enviam dados por POST em `/index.php?gsc_account=…`, com validação do WordPress. Não coloque essa rota atrás da proteção de `/wp-admin` na hospedagem.
