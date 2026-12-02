@@ -163,7 +163,7 @@ function gsc_search_form(array $filters = [], string $class = ''): void {
     ?>
     <form class="gsc-search <?php echo esc_attr($class); ?>" action="<?php echo esc_url($plain ? home_url('/') : gsc_route('explorar')); ?>" method="get" role="search" aria-label="Buscar negócios">
         <?php if ($plain) : ?><input type="hidden" name="page_id" value="<?php echo esc_attr($dir->ID); ?>"><?php endif; ?>
-        <label class="gsc-search__term"><span>O que você procura?</span><input type="search" name="busca" maxlength="100" placeholder="Ex.: café, oficina, dentista" value="<?php echo esc_attr($filters['text']); ?>"></label>
+        <label class="gsc-search__term"><span>O que você procura?</span><input type="search" name="busca" maxlength="100" placeholder="Ex.: café, oficina" value="<?php echo esc_attr($filters['text']); ?>"></label>
         <?php foreach (['category' => [GSC_CATEGORY, 'categoria', 'Categoria', 'Todas'], 'district' => [GSC_DISTRICT, 'bairro', 'Bairro', 'Todos']] as $key => [$taxonomy, $name, $label, $all]) : ?>
             <label><span><?php echo esc_html($label); ?></span><select name="<?php echo esc_attr($name); ?>"><option value=""><?php echo esc_html($all); ?></option>
                 <?php foreach (gsc_terms($taxonomy) as $term) : ?>
