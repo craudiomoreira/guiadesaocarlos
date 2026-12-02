@@ -107,15 +107,17 @@ function gsc_welcome_advertiser(string $email, string $dispatch = ''): string {
     $first_name = preg_split('/\s+/u', $name, 2)[0] ?? '';
     $greeting = $first_name !== '' ? 'Olá, ' . $first_name . '!' : 'Olá!';
     $intro = 'Agora você pode cadastrar seu negócio ou serviço e acompanhar o perfil pelo painel do anunciante.';
+    $launch_title = '6 meses grátis na inauguração';
+    $launch_note = 'Ao fim do período, seu perfil aprovado segue disponível na busca pelo plano Free. Contratar um plano pago é opcional.';
     $steps = [
         'Cadastre seu negócio' => 'Informe o nome, a categoria e os dados que você quer exibir no perfil.',
         'Envie para revisão' => 'Depois da aprovação, seu perfil fica disponível na busca do Guia.',
     ];
-    $message = $greeting . "\n\n" . $intro;
+    $message = implode("\n\n", [$greeting, $intro, $launch_title . "\n" . $launch_note, "Abrir meu painel\n" . $panel_url]);
     foreach ($steps as $title => $description) {
         $message .= "\n\n" . $title . "\n" . $description;
     }
-    $message .= "\n\nAbrir meu painel\n" . $panel_url . "\n\nEquipe do Guia de São Carlos";
+    $message .= "\n\nEquipe do Guia de São Carlos";
 
     ob_start();
     require dirname(__DIR__) . '/templates/welcome-email.php';

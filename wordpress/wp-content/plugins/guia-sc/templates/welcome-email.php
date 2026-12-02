@@ -18,6 +18,12 @@
             <tr><td style="padding:28px 24px 26px;word-break:break-word;">
                 <p style="margin:0 0 8px;font-size:18px;line-height:26px;font-weight:bold;color:#191637;"><?php echo esc_html($greeting); ?></p>
                 <p style="margin:0 0 24px;font-size:16px;line-height:25px;color:#48425f;"><?php echo esc_html($intro); ?></p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#efe9ff" style="margin:0 0 24px;background-color:#efe9ff;border-radius:12px;">
+                    <tr><td style="padding:16px;border-left:4px solid #573bd5;border-radius:12px;">
+                        <h2 style="margin:0 0 5px;font-size:20px;line-height:26px;color:#24204d;"><?php echo esc_html($launch_title); ?></h2>
+                        <p style="margin:0;font-size:14px;line-height:21px;color:#48425f;"><?php echo esc_html($launch_note); ?></p>
+                    </td></tr>
+                </table>
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;">
                     <tr><td bgcolor="#452ab8" style="border-radius:10px;background-color:#452ab8;mso-padding-alt:14px 20px;">
                         <a href="<?php echo esc_url($panel_url); ?>" style="display:inline-block;padding:14px 20px;font-size:16px;line-height:22px;color:#ffffff;font-weight:bold;text-decoration:none;mso-padding-alt:0;">Abrir meu painel</a>
