@@ -199,7 +199,7 @@ function gsc_location_form(int $id): void {
         <div class="gsc-form-grid">
             <label>CEP (opcional) <input name="address_cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"
                 aria-describedby="<?php echo esc_attr($status_id); ?>" value="<?php echo esc_attr($parts['cep'] ?? ''); ?>"></label>
-            <div><button class="gsc-button gsc-button--outline" type="button" data-gsc-cep-retry hidden>Buscar CEP</button></div>
+            <div class="gsc-cep-action"><button class="gsc-button gsc-button--outline" type="button" data-gsc-cep-retry hidden>Buscar CEP</button></div>
         </div>
         <p class="gsc-help" data-gsc-cep-status id="<?php echo esc_attr($status_id); ?>" role="status" aria-live="polite"></p>
         <?php if (!$parts && $profile['address']) : ?>

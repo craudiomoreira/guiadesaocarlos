@@ -151,6 +151,20 @@ def main(browser):
     expect(owner.get_by_role("textbox", name="CEP (opcional)")).to_be_visible()
     expect(owner.get_by_role("textbox", name=re.compile("Região onde você atende"))).to_be_visible()
     expect(owner.get_by_role("combobox", name="Tipo de atendimento")).to_have_count(0)
+    for width in (320, 390, 820, 1440):
+        owner.set_viewport_size({"width": width, "height": 900})
+        ensure_fits(owner)
+        cep = owner.get_by_role("textbox", name="CEP (opcional)").bounding_box()
+        lookup = owner.get_by_role("button", name="Buscar CEP").bounding_box()
+        assert cep and lookup, width
+        cep_bottom = cep["y"] + cep["height"]
+        if width <= 390:
+            assert abs(cep["x"] - lookup["x"]) <= 1 and lookup["y"] >= cep_bottom, width
+        else:
+            assert abs(cep_bottom - lookup["y"] - lookup["height"]) <= 1, width
+            assert lookup["x"] >= cep["x"] + cep["width"], width
+    owner.set_viewport_size({"width": 390, "height": 900})
+    print("OK: botão Buscar CEP alinhado no painel em 320, 390, 820 e 1440 px")
     owner.locator('input[name="address_cep"]').fill("01001000")
     expect(owner.get_by_text("Esse CEP não pertence ao município de São Carlos")).to_be_visible()
     owner.locator('input[name="address_cep"]').fill("13576970")
