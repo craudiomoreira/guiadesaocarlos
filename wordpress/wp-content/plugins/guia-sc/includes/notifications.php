@@ -90,24 +90,37 @@ function gsc_mail_report_url(): string {
     return admin_url('edit.php?post_type=' . GSC_BUSINESS . '&page=gsc-mail');
 }
 
-function gsc_smtp_probe_request(): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || gsc_input($_POST, 'action') !== 'gsc_verify_smtp') {
+function gsc_mail_report_request(): void {
+    $action = gsc_input($_POST, 'action');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($action, ['gsc_verify_smtp', 'gsc_send_welcome'], true)) {
         return;
     }
     if (!current_user_can('manage_options')) {
         wp_die('Acesso restrito.', '', ['response' => 403]);
     }
-    check_admin_referer('gsc_verify_smtp');
-    set_transient('gsc_smtp_probe_' . get_current_user_id(), gsc_probe_smtp(), MINUTE_IN_SECONDS);
+    check_admin_referer($action);
+    if ($action === 'gsc_verify_smtp') {
+        $key = 'gsc_smtp_probe_';
+        $result = gsc_probe_smtp();
+    } else {
+        $key = 'gsc_welcome_notice_';
+        $email = trim(gsc_input($_POST, 'email'));
+        $dispatch = gsc_input($_POST, 'dispatch');
+        $user = is_email($email) ? get_user_by('email', $email) : false;
+        $result = $user && gsc_google_advertiser($user->ID) && wp_is_uuid($dispatch, 4)
+            ? gsc_welcome_advertiser($user->user_email, $dispatch)
+            : 'account';
+    }
+    set_transient($key . get_current_user_id(), $result, MINUTE_IN_SECONDS);
     gsc_redirect(gsc_mail_report_url());
 }
 
-function gsc_mail(string $kind, string $email, string $subject, string $message, int $campaign = 0, int $contact = 0): string {
+function gsc_mail(string $kind, string $email, string $subject, string $message, int $campaign = 0, int $contact = 0, string $dispatch = ''): string {
     global $wpdb;
     if (!is_email($email)) {
         return 'failed';
     }
-    $key = hash('sha256', $kind === 'campaign' ? $campaign . '|' . $contact : wp_generate_uuid4());
+    $key = hash('sha256', $kind === 'campaign' ? $campaign . '|' . $contact : $kind . '|' . ($dispatch ?: wp_generate_uuid4()));
     $table = gsc_mail_table('mail_log');
     $now = time();
     $added = $wpdb->query($wpdb->prepare(
@@ -351,7 +364,7 @@ add_action('admin_post_gsc_campaign', static function (): void {
 add_action('admin_menu', static function (): void {
     $page = add_submenu_page('edit.php?post_type=' . GSC_BUSINESS, 'Relacionamento e envios', 'Relacionamento e envios', 'manage_options', 'gsc-mail', 'gsc_mail_report');
     if ($page) {
-        add_action('load-' . $page, 'gsc_smtp_probe_request');
+        add_action('load-' . $page, 'gsc_mail_report_request');
     }
 });
 
@@ -364,12 +377,24 @@ function gsc_mail_report(): void {
     if ($probe !== '') {
         delete_transient($probe_key);
     }
+    $welcome_key = 'gsc_welcome_notice_' . get_current_user_id();
+    $welcome = (string) get_transient($welcome_key);
+    if ($welcome !== '') {
+        delete_transient($welcome_key);
+    }
     $smtp_notices = [
         'host' => 'O WordPress não encontrou o servidor SMTP (GSC_SMTP_HOST).',
         'credentials' => 'O WordPress não encontrou o usuário ou a senha de SMTP.',
         'connection' => 'O WordPress não conseguiu estabelecer conexão SMTP segura.',
         'authentication' => 'O servidor SMTP recusou a autenticação. Confira o usuário e a senha da caixa.',
         'connected' => 'Conexão segura e autenticação SMTP confirmadas.',
+    ];
+    $welcome_notices = [
+        'account' => 'Informe o e-mail de uma conta de anunciante válida.',
+        'failed' => 'Falha ao encaminhar o e-mail de boas-vindas.',
+        'skipped' => 'Este envio já foi processado. Confira o histórico.',
+        'smtp_accepted' => 'O servidor SMTP aceitou o e-mail de boas-vindas.',
+        'transport_accepted' => 'O transporte aceitou o e-mail de boas-vindas.',
     ];
     ?>
     <div class="wrap"><h1>Relacionamento e envios</h1>
@@ -379,6 +404,15 @@ function gsc_mail_report(): void {
     <form method="post" action="<?php echo esc_url(gsc_mail_report_url()); ?>">
         <?php gsc_action_form('gsc_verify_smtp'); ?>
         <?php submit_button('Verificar conexão SMTP', 'secondary'); ?>
+    </form>
+    <?php if (isset($welcome_notices[$welcome])) : ?>
+        <div id="gsc-welcome-result" class="notice <?php echo in_array($welcome, ['smtp_accepted', 'transport_accepted'], true) ? 'notice-success' : 'notice-info'; ?>"><p><?php echo esc_html($welcome_notices[$welcome]); ?></p></div>
+    <?php endif; ?>
+    <form method="post" action="<?php echo esc_url(gsc_mail_report_url()); ?>">
+        <?php gsc_action_form('gsc_send_welcome'); ?>
+        <input type="hidden" name="dispatch" value="<?php echo esc_attr(wp_generate_uuid4()); ?>">
+        <label>E-mail da conta de anunciante <input type="email" name="email" maxlength="100" required></label>
+        <?php submit_button('Reenviar boas-vindas', 'secondary', 'submit', false); ?>
     </form>
     <h2>Contatos recentes</h2><table class="widefat striped"><thead><tr><th>ID</th><th>E-mail</th><th>Origem</th><th>Situação</th><th>Solicitação</th><th>Aceite</th><th>Descadastro</th></tr></thead><tbody>
     <?php foreach ($contacts as $contact) : ?><tr><?php foreach ((array) $contact as $field => $value) : ?>

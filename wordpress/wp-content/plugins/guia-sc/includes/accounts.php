@@ -100,8 +100,8 @@ function gsc_create_advertiser(string $email, string $name, string $password, bo
     }
 }
 
-function gsc_welcome_advertiser(string $email): void {
-    gsc_transactional($email, 'Sua conta no Guia de São Carlos', 'Sua conta foi criada. Acesse o painel para cadastrar seu negócio.' . "\n\n" . gsc_route('painel'));
+function gsc_welcome_advertiser(string $email, string $dispatch = ''): string {
+    return gsc_mail('transactional', $email, 'Sua conta no Guia de São Carlos', 'Sua conta foi criada. Acesse o painel para cadastrar seu negócio.' . "\n\n" . gsc_route('painel'), dispatch: $dispatch);
 }
 
 function gsc_open_session(int $id): void {
