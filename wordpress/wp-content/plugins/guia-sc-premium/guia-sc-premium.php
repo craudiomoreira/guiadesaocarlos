@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos — Destaques Premium
  * Description: Campanhas com fotos, ordem e período de exibição na página inicial.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.6
  * Requires PHP: 8.1
  */
@@ -10,7 +10,7 @@
 defined('ABSPATH') || exit;
 
 const GSC_PREMIUM_SLIDE = 'gsc_premium_slide';
-const GSC_PREMIUM_VERSION = '1.0.0';
+const GSC_PREMIUM_VERSION = '1.0.1';
 
 add_action('init', static function (): void {
     register_post_type(GSC_PREMIUM_SLIDE, [
