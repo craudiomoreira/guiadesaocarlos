@@ -400,6 +400,9 @@ function gsc_review_box(WP_Post $item): void {
     $own = get_user_by('id', (int) $item->post_author);
     ?>
     <p>Proprietário atual: <?php echo esc_html($own ? $own->display_name . ' (ID ' . $own->ID . ')' : 'sem responsável'); ?>.</p>
+    <?php if ($own) : ?>
+        <p>E-mail do anunciante: <?php echo esc_html(is_email($own->user_email) ? $own->user_email : 'E-mail válido não cadastrado'); ?></p>
+    <?php endif; ?>
     <?php if (get_post_meta($item->ID, '_gsc_verified', true)) : ?><p>Titularidade verificada.</p><?php endif; ?>
     <p>As ações abaixo usam o último conteúdo salvo.</p>
     <p><label>Motivo da decisão ou referência da validação <input form="gsc-review-action" class="large-text" name="gsc_reason" maxlength="300"></label></p>

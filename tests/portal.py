@@ -234,6 +234,7 @@ def main(browser):
     owner.goto(BASE + "/cadastro/")
     expect(owner.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
     expect_account_action(owner, "register")
+    expect(owner.locator('input[name="email"]')).to_have_attribute("required", "")
     owner.locator('input[name="name"]').fill("Anunciante de teste")
     owner.locator('input[name="email"]').fill(EMAIL)
     owner.locator('input[name="password"]').fill(PASSWORD)
@@ -308,6 +309,7 @@ def main(browser):
 
     admin_login(mod, "gsc_moderator")
     mod.goto(BASE + f"/wp-admin/post.php?post={id}&action=edit")
+    expect(mod.locator("#gsc-review").get_by_text(f"E-mail do anunciante: {EMAIL}")).to_be_visible()
     mod.locator('input[name="gsc_reason"]').fill("Complementar as informações de atendimento.")
     mod.get_by_role("button", name="Devolver", exact=True).click()
     expect(mod).to_have_url(re.compile(r"gsc_review_result=ok"))
@@ -337,6 +339,7 @@ def main(browser):
     expect(anon.get_by_role("link", name=TITLE).first).to_be_visible()
     anon.get_by_role("link", name=TITLE).first.click()
     expect(anon.get_by_role("heading", name=TITLE)).to_be_visible()
+    assert EMAIL not in anon.content()
     expect(anon.get_by_role("link", name="Falar no WhatsApp")).to_have_attribute("href", "https://wa.me/5516999990000")
     profile_url = anon.url
     hours = anon.get_by_role("region", name="Horários de funcionamento")
@@ -376,6 +379,17 @@ def main(browser):
     other = browser.new_page()
     other.goto(BASE + "/entrar/?redirect_to=https://example.test/externo/")
     expect_account_action(other, "login")
+    expect(other.locator('input[name="email"]')).to_have_attribute("required", "")
+    rejected = other.request.post(
+        BASE + "/index.php?gsc_account=login",
+        form={
+            "_wpnonce": other.locator('form.gsc-form input[name="_wpnonce"]').input_value(),
+            "email": f"gsc_qa_gsc_advertiser_{SUFFIX}",
+            "password": PASSWORD,
+        },
+        max_redirects=0,
+    )
+    assert rejected.status == 303 and "aviso=login" in rejected.headers["location"]
     other.locator('input[name="email"]').fill(f"gsc_qa_gsc_advertiser_{SUFFIX}@guia-sc.test")
     other.locator('input[name="password"]').fill(PASSWORD)
     other.get_by_role("button", name="Entrar", exact=True).click()

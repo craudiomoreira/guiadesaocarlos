@@ -139,7 +139,7 @@ function gsc_register_user(): never {
     if (!gsc_limit_requests('signup', 6) || !empty($_POST['fax']) || empty($_POST['terms'])) {
         gsc_redirect($fallback);
     }
-    $email = sanitize_email(gsc_input($_POST, 'email'));
+    $email = trim(gsc_input($_POST, 'email'));
     $name = trim(sanitize_text_field(gsc_input($_POST, 'name')));
     $password = gsc_input($_POST, 'password');
     if ($password !== gsc_input($_POST, 'password_confirm')) {
@@ -158,11 +158,16 @@ function gsc_login_user(): never {
     check_admin_referer('gsc_login');
     $next = gsc_input($_POST, 'redirect_to');
     $failure = gsc_route('entrar', ['redirect_to' => gsc_next_url($next), 'aviso' => 'login']);
-    if (!gsc_limit_requests('login', 15)) {
+    $email = trim(gsc_input($_POST, 'email'));
+    if (!gsc_limit_requests('login', 15) || strlen($email) > 100 || !is_email($email)) {
+        gsc_redirect($failure);
+    }
+    $account = get_user_by('email', $email);
+    if (!$account) {
         gsc_redirect($failure);
     }
     $user = wp_signon([
-        'user_login' => sanitize_text_field(gsc_input($_POST, 'email')),
+        'user_login' => $account->user_login,
         'user_password' => gsc_input($_POST, 'password'), 'remember' => !empty($_POST['remember']),
     ], is_ssl());
     if (is_wp_error($user)) {
@@ -435,7 +440,7 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
             return !$owner && add_user_meta($link, '_gsc_google_sub', $subject, true) ? $link : $failure;
         }
         if ($owner) {
-            return gsc_google_advertiser($owner) ? $owner : $failure;
+            return gsc_google_advertiser($owner) && is_email(get_userdata($owner)->user_email) ? $owner : $failure;
         }
         if (email_exists($email)) {
             return $failure;

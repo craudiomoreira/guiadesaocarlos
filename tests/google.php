@@ -114,6 +114,8 @@ try {
     $users[] = $first_account;
     gsc_google_check(get_user_meta($first_account, '_gsc_terms_accepted', true) !== '', 'Aceite registrado');
     gsc_google_check(gsc_google_account($first_identity, 0, true) === $first_account, 'Próximo acesso abre a mesma conta');
+    gsc_google_check(wp_update_user(['ID' => $first_account, 'user_email' => '']) === $first_account, 'Conta antiga de teste sem e-mail');
+    gsc_google_check(is_wp_error(gsc_google_account($first_identity, 0, true)), 'Acesso exige e-mail registrado também com Google');
 
     $email = wp_generate_password(16, false) . '@example.test';
     $identity = ['sub' => 'fixture-' . wp_generate_password(24, false), 'email' => $email];
