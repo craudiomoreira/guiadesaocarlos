@@ -7,6 +7,40 @@ const GSC_SEARCH_PLAN_DATES = [
     'premium' => '_gsc_search_premium_until',
 ];
 
+add_action('wp_enqueue_scripts', static function (): void {
+    if (is_page('planos')) {
+        wp_enqueue_style('gsc-public-plans', plugins_url('assets/plans.css', GSC_PLUGIN), [], GSC_VERSION);
+    }
+});
+
+add_shortcode('gsc_public_plans', static function (): string {
+    $registration = is_user_logged_in() ? gsc_route('painel') : gsc_route('cadastro');
+    $support = sanitize_email(gsc_options()['email']) ?: 'contato@guiadesaocarlos.com.br';
+    $plans = [
+        'free' => [
+            'name' => 'Free', 'price' => 0,
+            'features' => ['Perfil na busca por serviço, categoria e bairro', 'Foto, descrição e horários', 'WhatsApp e Maps com endereço público'],
+            'url' => $registration, 'button' => 'Começar grátis',
+        ],
+        'basic' => [
+            'name' => 'Básico', 'price' => 2490,
+            'features' => ['Tudo do Free', 'Prioridade na busca sobre o Free'],
+            'url' => 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=723d455059bd44dd9cf6b04867dc5806',
+            'button' => 'Assinar Básico',
+        ],
+        'premium' => [
+            'name' => 'Premium', 'price' => 6990,
+            'features' => ['Tudo do Básico', 'Primeira prioridade entre os resultados da busca', 'Banner na página inicial em rodízio durante todo o período pago'],
+            'url' => 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=f88e13d5c9a1412f90f3b94505c4e7e4',
+            'button' => 'Assinar Premium',
+        ],
+    ];
+
+    ob_start();
+    require dirname(__DIR__) . '/templates/plans.php';
+    return (string) ob_get_clean();
+});
+
 add_filter('posts_orderby', static function (string $orderby, WP_Query $query): string {
     if (!$query->get('gsc_search_plan_priority')) {
         return $orderby;

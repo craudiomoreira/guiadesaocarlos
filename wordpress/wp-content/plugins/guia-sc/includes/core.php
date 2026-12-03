@@ -10,6 +10,7 @@ function gsc_page_definitions(): array {
         'entrar' => ['Entre na sua conta', '[gsc_login]'],
         'recuperar-senha' => ['Recuperar senha', '[gsc_recover]'],
         'painel' => ['Painel do anunciante', '[gsc_dashboard]'],
+        'planos' => ['Planos', '[gsc_public_plans]'],
         'checkout' => ['Plano Premium', '[gsc_checkout]'],
         'noticias' => ['Notícias do Guia', '[gsc_news]'],
         'sobre' => ['Sobre o Guia', '<!-- wp:paragraph --><p>O Guia de São Carlos ajuda moradores e visitantes a descobrir o comércio, os serviços e a programação da cidade. Negócios e profissionais locais podem cadastrar um perfil gratuito e enviá-lo para revisão.</p><!-- /wp:paragraph -->'],

@@ -12,6 +12,10 @@
     </div>
     <div class="gsc-footer__bottom">
         <span>© <?php echo esc_html(wp_date('Y')); ?> <?php echo esc_html(gsc_theme_name()); ?></span>
+        <?php $plans_page = get_page_by_path('planos'); ?>
+        <?php if ($plans_page && $plans_page->post_status === 'publish') : ?>
+            <a href="<?php echo esc_url(gsc_theme_url('planos')); ?>">Planos para anunciantes</a>
+        <?php endif; ?>
         <a href="<?php echo esc_url(home_url('/#atalho-guia')); ?>" data-gsc-home-shortcut-link hidden>Adicionar Guia à tela inicial</a>
         <?php if (function_exists('gsc_options')) : ?>
         <div class="gsc-consent" data-gsc-consent>

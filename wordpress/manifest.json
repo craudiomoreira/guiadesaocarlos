@@ -1,7 +1,7 @@
 {
   "plugins/guia-sc": {
     "package": "plugins-guia-sc.zip",
-    "sha256": "6967fd4c0060f8fb0833ca7421b9f530cd1dae38c8ea0e721c88f1f8982ba596",
+    "sha256": "2b364cff01f0bd3f5a9bed7376f7c7096247664ad7e084d93841855657350bbe",
     "files": [
       {
         "path": "plugins/guia-sc/assets/address.js",
@@ -29,13 +29,18 @@
         "size": 4318
       },
       {
+        "path": "plugins/guia-sc/assets/plans.css",
+        "sha256": "29733ae1a91e8ce60fdf0837a3fdd47d9b626100bf055f3ca07d7ef10f81543d",
+        "size": 3131
+      },
+      {
         "path": "plugins/guia-sc/data/districts.php",
         "sha256": "8def77cc34a0e4d5dac83fd76da9c9d5f02ebb5face68114475e2e9a5a4d852f",
         "size": 5832
       },
       {
         "path": "plugins/guia-sc/guia-sc.php",
-        "sha256": "215458cd17384d3e66150d187667eb947a814726c68736591bf9b5e62ec56551",
+        "sha256": "71b6d86b31f2c312d1a82038146b771a44cf0e4379b96aabc4d2ed71dede8bb6",
         "size": 646
       },
       {
@@ -50,8 +55,8 @@
       },
       {
         "path": "plugins/guia-sc/includes/core.php",
-        "sha256": "bda7d6272a4a07c89a84bae4ec91e2a88e8bf86c09d72885579c2282ff732ee9",
-        "size": 9933
+        "sha256": "ff8c2a5b1a9c3299ed68d0ef6a00bd8dee967788ba85d2fac2c31b3339b0feca",
+        "size": 9987
       },
       {
         "path": "plugins/guia-sc/includes/directory.php",
@@ -100,8 +105,13 @@
       },
       {
         "path": "plugins/guia-sc/includes/plans.php",
-        "sha256": "bef49bc03a5f6b3d0991872b4b37df07d095ed35830a8e67964f4a171997f0d5",
-        "size": 3731
+        "sha256": "32341b7d1e818fa09dda7d7fc6e8f7628a0056794e1d3ad27d4298bea6fcbb38",
+        "size": 5376
+      },
+      {
+        "path": "plugins/guia-sc/templates/plans.php",
+        "sha256": "a9d6e36ca987b757a16023f727d83ca6d71e651dfbc560cad48e905117d23734",
+        "size": 3459
       },
       {
         "path": "plugins/guia-sc/templates/welcome-email.php",
@@ -164,7 +174,7 @@
   },
   "themes/guia-sc": {
     "package": "themes-guia-sc.zip",
-    "sha256": "6e6144dca73271ce348b95245ca811f1283ca919888e404d4a5417bc3b8a70ca",
+    "sha256": "e425ad596686aebd31019e9dcbcba035a7ba349f7cf56fd777a2794591e386cc",
     "files": [
       {
         "path": "themes/guia-sc/404.php",
@@ -203,8 +213,8 @@
       },
       {
         "path": "themes/guia-sc/footer.php",
-        "sha256": "acd42a428deb98da670e6e62f88e3ff2e8d1734c65fdd9c748a5351aadd557a5",
-        "size": 1549
+        "sha256": "e9d53e31eb635af6dd213a44ce5673ab11005b3073ef7258b58a9f0ec9cf5817",
+        "size": 1808
       },
       {
         "path": "themes/guia-sc/front-page.php",
@@ -218,8 +228,8 @@
       },
       {
         "path": "themes/guia-sc/header.php",
-        "sha256": "06fce2863a94ce2672df877be2f19ed19817024c37b7a900e2e20edd91d846a6",
-        "size": 4904
+        "sha256": "2c88e07e3a0d0c262ed514e38248cd64de4c8fa35ddfdbeae38fa2713ed4a2bb",
+        "size": 5173
       },
       {
         "path": "themes/guia-sc/index.php",

@@ -20,7 +20,12 @@
             <?php if (has_nav_menu('primary')) {
                 wp_nav_menu(['theme_location' => 'primary', 'container' => false, 'menu_class' => 'gsc-nav-list', 'fallback_cb' => false]);
             } else {
-                gsc_theme_nav(['' => 'Início', 'explorar' => 'Explorar', 'mapa' => 'Mapa', 'agenda' => 'Agenda', 'noticias' => 'Notícias']);
+                $primary_links = ['' => 'Início', 'explorar' => 'Explorar', 'mapa' => 'Mapa', 'agenda' => 'Agenda', 'noticias' => 'Notícias'];
+                $plans_page = get_page_by_path('planos');
+                if ($plans_page && $plans_page->post_status === 'publish') {
+                    $primary_links['planos'] = 'Planos';
+                }
+                gsc_theme_nav($primary_links);
             } ?>
         </nav>
         <div class="gsc-header__actions">
@@ -28,7 +33,7 @@
             <a class="gsc-button gsc-button--dark" href="<?php echo esc_url(gsc_theme_url(is_user_logged_in() ? 'painel' : 'cadastro')); ?>">Cadastrar meu negócio</a>
         </div>
     </header>
-    <?php if (!is_page(['cadastro', 'entrar', 'recuperar-senha', 'painel', 'checkout'])) : ?>
+    <?php if (!is_page(['cadastro', 'entrar', 'recuperar-senha', 'painel', 'checkout', 'planos'])) : ?>
     <dialog id="atalho-guia" class="gsc-home-shortcut" aria-labelledby="gsc-shortcut-title" aria-describedby="gsc-shortcut-description" data-gsc-home-shortcut>
         <button type="button" class="gsc-home-shortcut__close" data-gsc-shortcut-close aria-label="Fechar">×</button>
         <div class="gsc-home-shortcut__summary">

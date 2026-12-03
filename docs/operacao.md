@@ -37,6 +37,8 @@ A API da Sympla é destinada a produtores autenticados. A conexão direta depend
 
 ## Integrações e segredos
 
+Em **Planos**, o cadastro grátis leva ao Guia. As assinaturas de Básico e Premium levam aos planos mensais do Mercado Pago. Confira o pagamento na conta vendedora e vincule a assinatura ao perfil antes de ativar a prioridade em **Negócios → Prioridade na busca**. Para Premium, programe o banner em **Destaques Premium** pelo período pago e renove a validade após confirmar o próximo pagamento.
+
 Forneça valores no gerenciador de segredos da hospedagem ou pelas constantes correspondentes no wp-config.php, fora da versão. O arquivo sob controle de versão contém apenas nomes de variáveis.
 
 | Integração | Configuração |
