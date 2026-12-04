@@ -300,6 +300,25 @@ add_filter('wp_insert_post_data', static function (array $data, array $requested
     return $data;
 }, 10, 2);
 
+/** Completude do perfil (mesmos oito itens do medidor da prévia em assets/preview.js). */
+function gsc_profile_completeness(int $id): array {
+    $profile = gsc_profile($id);
+    $week = function_exists('gsc_weekly_hours') ? gsc_weekly_hours($id) : [];
+    $visible = array_filter($profile['public_contacts'], static fn (string $key): bool => ($profile[$key] ?? '') !== '');
+    $checks = [
+        'nome' => get_the_title($id) !== '',
+        'categoria' => (bool) has_term('', GSC_CATEGORY, $id),
+        'descrição' => trim((string) get_post_field('post_content', $id)) !== '',
+        'foto de capa' => has_post_thumbnail($id),
+        'contato visível' => (bool) $visible,
+        'horários' => $week || $profile['hours'] !== '',
+        'endereço ou área de atendimento' => $profile['address'] !== '' || $profile['area'] !== '',
+        'serviços' => trim($profile['services']) !== '',
+    ];
+    $done = count(array_filter($checks));
+    return ['percent' => (int) round($done / count($checks) * 100), 'missing' => array_keys(array_filter($checks, static fn ($ok) => !$ok))];
+}
+
 /**
  * Prévia ao vivo do perfil. O HTML reaproveita as classes do cartão da busca e da página do perfil;
  * o script assets/preview.js preenche os textos conforme a pessoa digita (só textContent, nunca HTML).
@@ -441,6 +460,14 @@ add_shortcode('gsc_dashboard', static function (): string {
                 <h3><?php echo esc_html($item->post_title); ?></h3>
                 <p><?php echo esc_html($state); ?> · <?php echo esc_html(gsc_is_premium($item->ID) ? 'Premium até ' . wp_date('d/m/Y', gsc_plan_until($item->ID)) : 'Plano gratuito'); ?></p>
                 <?php if ($reason && in_array($item->post_status, ['gsc_returned', 'gsc_suspended'], true)) : ?><p><?php echo esc_html($reason); ?></p><?php endif; ?>
+                <?php $completeness = gsc_profile_completeness($item->ID); ?>
+                <div class="gsc-completeness">
+                    <label for="gsc-comp-<?php echo esc_attr($item->ID); ?>">Perfil <?php echo esc_html((string) $completeness['percent']); ?>% completo</label>
+                    <progress id="gsc-comp-<?php echo esc_attr($item->ID); ?>" max="100" value="<?php echo esc_attr((string) $completeness['percent']); ?>"></progress>
+                    <?php if ($completeness['missing'] && $item->post_status !== 'gsc_suspended') : ?>
+                        <p class="gsc-help">Falta: <?php echo esc_html(implode(', ', $completeness['missing'])); ?>. <a href="<?php echo esc_url(gsc_route('painel', ['editar' => $item->ID])); ?>">Completar perfil<span class="screen-reader-text"> de <?php echo esc_html($item->post_title); ?></span></a></p>
+                    <?php endif; ?>
+                </div>
                 <div class="gsc-actions">
                     <?php if ($item->post_status !== 'gsc_suspended') : ?>
                         <a href="<?php echo esc_url(gsc_route('painel', ['editar' => $item->ID])); ?>">Editar perfil</a>
