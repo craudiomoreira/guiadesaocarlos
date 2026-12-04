@@ -511,6 +511,9 @@ function gsc_google_return(): never {
         if ($account->get_error_code() === 'google_register') {
             gsc_redirect(gsc_route('cadastro', ['redirect_to' => $session['next']]));
         }
+        if ($account->get_error_code() === 'google_email_exists') {
+            gsc_redirect(gsc_route('entrar', ['aviso' => 'google_existe', 'redirect_to' => $session['next']]));
+        }
         gsc_redirect($failure);
     }
     if ($session['user']) {
@@ -549,7 +552,7 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
             return gsc_google_advertiser($owner) && is_email(get_userdata($owner)->user_email) ? $owner : $failure;
         }
         if (email_exists($email)) {
-            return $failure;
+            return new WP_Error('google_email_exists');
         }
         if (!$register) {
             return new WP_Error('google_register');
@@ -580,10 +583,14 @@ function gsc_account_form(string $mode): string {
     $old_name = is_string($old['name'] ?? null) ? $old['name'] : '';
     $old_email = is_string($old['email'] ?? null) ? $old['email'] : '';
     ob_start();
-    if (sanitize_key(gsc_input($_GET, 'aviso')) === 'email_existe') {
-        echo '<p class="gsc-notice gsc-notice--error" role="alert" tabindex="-1" data-gsc-notice>Já existe uma conta com este e-mail. '
-            . '<a href="' . esc_url(gsc_route('entrar', ['redirect_to' => $next])) . '">Entrar</a> ou '
-            . '<a href="' . esc_url(gsc_route('recuperar-senha')) . '">recuperar a senha</a>.</p>';
+    $existing = sanitize_key(gsc_input($_GET, 'aviso'));
+    if (in_array($existing, ['email_existe', 'google_existe'], true)) {
+        echo '<p class="gsc-notice gsc-notice--error" role="alert" tabindex="-1" data-gsc-notice>'
+            . ($existing === 'google_existe'
+                ? 'Já existe uma conta com o e-mail do seu Google, criada com senha. Por segurança, o Google não entra direto nela: use o formulário abaixo para entrar com e-mail e senha e, no painel, toque em “Vincular conta Google”. Sem lembrar a senha? '
+                : 'Já existe uma conta com este e-mail. ')
+            . ($existing === 'google_existe' ? '' : '<a href="' . esc_url(gsc_route('entrar', ['redirect_to' => $next])) . '">Entrar</a> ou ')
+            . '<a href="' . esc_url(gsc_route('recuperar-senha')) . '">' . ($existing === 'google_existe' ? 'Recupere a senha aqui' : 'recuperar a senha') . '</a>.</p>';
     }
     gsc_request_notice([
         'login' => 'E-mail ou senha incorretos. Confira os dados e tente de novo, ou use “Esqueci minha senha”.',
@@ -618,7 +625,12 @@ function gsc_account_form(string $mode): string {
     }
     if (!$recover) :
         ?>
-    <p class="gsc-switch"><?php if ($new) : ?>Já tem conta? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Entrar</a><?php else : ?>Primeira vez aqui? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('cadastro', ['redirect_to' => $next])); ?>">Criar conta grátis</a><?php endif; ?></p>
+    <h2 class="gsc-form-title"><?php echo $new ? 'Criar minha conta' : 'Entrar na minha conta'; ?></h2>
+    <?php if (gsc_google_configured()) : ?>
+        <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, register: true)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Entrar com Google'; ?></a>
+        <p class="gsc-help"><?php echo $new ? '' : 'Se for seu primeiro acesso com o Google, criamos sua conta. '; ?>Ao continuar com o Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p>
+        <p class="gsc-or"><span>ou use seu e-mail</span></p>
+    <?php endif; ?>
     <?php endif; ?>
     <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url($mode)); ?>" method="post">
         <?php wp_nonce_field('gsc_' . $mode); ?>
@@ -633,19 +645,17 @@ function gsc_account_form(string $mode): string {
                 <label>Repita a senha <input type="password" name="password_confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
                 <label class="gsc-check"><input type="checkbox" name="terms" required> <span>Li os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos de uso</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</span></label>
             <?php else : ?>
+                <a class="gsc-forgot" href="<?php echo esc_url(gsc_route('recuperar-senha')); ?>">Esqueci minha senha</a>
                 <label class="gsc-check"><input type="checkbox" name="remember"> Manter minha sessão</label>
             <?php endif; ?>
         <?php endif; ?>
         <button class="gsc-button" type="submit"><?php echo esc_html($new ? 'Criar conta' : ($recover ? 'Enviar link de recuperação' : 'Entrar')); ?></button>
     </form>
-    <div class="gsc-actions">
-        <?php if (!$recover && gsc_google_configured()) : ?>
-            <p class="gsc-help">Ao continuar com o Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p>
-            <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, register: true)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Continuar com Google'; ?></a>
-        <?php endif; ?>
-        <?php if (!$new && !$recover) : ?><a href="<?php echo esc_url(gsc_route('recuperar-senha')); ?>">Esqueci minha senha</a><?php endif; ?>
-        <?php if ($recover) : ?><a href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Voltar ao login</a><?php endif; ?>
-    </div>
+    <?php if ($recover) : ?>
+        <div class="gsc-actions"><a href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Voltar ao login</a></div>
+    <?php else : ?>
+        <p class="gsc-switch"><?php if ($new) : ?>Já tem conta? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Entrar</a><?php else : ?>Novo por aqui? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('cadastro', ['redirect_to' => $next])); ?>">Criar conta grátis</a><?php endif; ?></p>
+    <?php endif; ?>
     <?php
     return ob_get_clean();
 }
