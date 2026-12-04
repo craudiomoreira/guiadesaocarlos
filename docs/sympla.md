@@ -18,3 +18,9 @@ Não é um catálogo automático da cidade. Se a Sympla bloquear a consulta ou m
 PHP 8.3.37 portátil oficial, lint nos três arquivos do plugin e testes isolados em tests/sympla.php. Casos: URLs externas/HTTP/credenciais/porta/caminho inválido, query/fragmento, link legado, outra cidade/UF, privado, invisível, online, cancelado, datas impossíveis/invertidas/encerradas, dados ausentes, visitante, persistência em pending, deduplicação por ID/manual, trava concorrente, robots, redirect e falha de gravação. Leitura compatível com uma página pública real de São Carlos consultada em 04/12/2026.
 
 Testes isolados não escrevem no WordPress. A página real permanece fora do Git; para conferir novamente, passe o arquivo HTML público em GSC_SYMPLA_HTML ao teste. Descrições e imagens da fonte não são adicionadas à release.
+
+## Estado publicado em 04/12/2026
+
+Agenda 1.0.1 publicada na revisão ff38c71. Importação real em produção criou somente a ficha pendente 88 para o evento Sympla 3645503; segunda consulta do mesmo ID não duplicou. Conferidos datas, local, organizador e status revisão pendente.
+
+Busca diária complementar no Codex às 9h, horário de São Paulo, com horizonte de 60 dias e relatório incremental de novidades. É uma automação deste computador/conversa e não um cron de busca Sympla no WordPress. Nenhuma publicação automática.
