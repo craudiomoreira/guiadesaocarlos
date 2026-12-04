@@ -306,6 +306,10 @@ function gsc_recover_user(): never {
     gsc_redirect(gsc_route('recuperar-senha', ['aviso' => 'recuperacao']));
 }
 
+// Ao sair sem destino definido (ex.: botão "Sair" da barra do WordPress), volta para a página inicial
+// em vez da tela wp-login.php, que fica atrás da senha de diretório do cPanel.
+add_filter('logout_redirect', static fn (string $redirect, string $requested): string => $requested === '' ? home_url('/') : $redirect, 10, 2);
+
 add_filter('retrieve_password_message', static function (string $message, string $key, string $login, WP_User $user): string {
     if (!in_array(GSC_ADVERTISER, $user->roles, true)) {
         return $message;
