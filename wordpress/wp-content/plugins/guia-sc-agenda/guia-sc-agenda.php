@@ -14,6 +14,11 @@ defined('ABSPATH') || exit;
 const GSC_EVENT = 'gsc_evento';
 const GSC_EVENT_CATEGORY = 'gsc_evento_cat';
 require_once __DIR__ . '/sources.php';
+require_once __DIR__ . '/importer.php';
+
+register_deactivation_hook(__FILE__, static function (): void {
+    wp_clear_scheduled_hook('gsc_event_import_cron');
+});
 
 add_filter('use_block_editor_for_post_type', static function (bool $use, string $type): bool {
     return $type === GSC_EVENT ? false : $use;
