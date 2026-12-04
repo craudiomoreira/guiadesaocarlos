@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.8
+Version: 1.0.10
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -277,11 +277,31 @@ h3 { font-size: 1.2rem; }
 .gsc-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0 0 1.25rem; font-weight: 600; }
 .gsc-switch .gsc-button { min-height: 44px; }
 .gsc-form-title { font-size: 1.4rem; margin: 0 0 .75rem; }
+/* Editor do negócio com prévia ao vivo */
+.gsc-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.gsc-preview { border: 2px dashed #7b7592; border-radius: 16px; padding: 1.1rem; background: #faf8ff; min-width: 0; }
+.gsc-preview h3 { margin: 0 0 .35rem; font-size: 1.15rem; }
+.gsc-preview h4 { margin: 1.2rem 0 .5rem; font-size: .95rem; color: var(--gsc-muted); text-transform: uppercase; letter-spacing: .06em; }
+.gsc-preview__meter progress { width: 100%; height: 14px; accent-color: var(--gsc-accent); }
+.gsc-preview__meter-label { font-weight: 700; }
+.gsc-preview__card { max-width: 22rem; pointer-events: none; }
+.gsc-preview__card .gsc-card__cover:has(img[hidden]) { display: grid; }
+.gsc-preview__profile { background: #fff; border-radius: 12px; padding: 1rem; overflow-wrap: anywhere; }
+.gsc-preview__profile img.gsc-entry-cover { width: 100%; max-height: 220px; }
+.gsc-preview__title { font-family: inherit; font-weight: 800; font-size: 1.5rem; line-height: 1.15; margin: 0 0 .4rem; }
+.gsc-preview__info { margin-top: 1rem; }
+.gsc-preview [hidden] { display: none !important; }
+.gsc-preview-jump { margin: 0 0 1rem; }
+@media (min-width: 1100px) {
+    .gsc-editor { grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr); }
+    .gsc-preview { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+    .gsc-preview-jump { display: none; }
+}
 .gsc-google-signin { display: flex; justify-content: center; align-items: center; gap: .6rem; width: 100%; max-width: 26rem; min-height: 48px; margin-bottom: .5rem; }
 .gsc-or { display: flex; align-items: center; gap: .8rem; max-width: 26rem; margin: 1.1rem 0; color: var(--gsc-muted); font-size: .9rem; }
 .gsc-or::before, .gsc-or::after { content: ""; flex: 1; border-top: 1px solid #b9b3c9; }
 .gsc-forgot { justify-self: start; font-size: .94rem; }
-.gsc-form[action*="gsc_account="] { max-width: 26rem; }
+.gsc-form:is([action*="gsc_account=login"], [action*="gsc_account=register"], [action*="gsc_account=recover"], [action*="gsc_account=reset"]) { max-width: 26rem; }
 .gsc-switch { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--gsc-line); }
 .gsc-dashboard-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 15px; margin: 1rem 0; }
 .gsc-profile { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px, .48fr); align-items: start; gap: 26px; }
