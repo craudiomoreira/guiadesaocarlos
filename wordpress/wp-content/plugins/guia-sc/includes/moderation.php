@@ -274,6 +274,8 @@ function gsc_submit_profile_request(): never {
     $query = ['aviso' => $result];
     if ($id && $result !== 'enviado' && gsc_owns($id, $user)) {
         $query['editar'] = $id;
+    } elseif (!$id && $result !== 'enviado') {
+        $query['novo'] = 1;
     }
     if ($result !== 'enviado' && $result !== 'ocupado') {
         // Mantém o que foi digitado (sem arquivos, e-mails ou chaves de segurança) para o usuário corrigir só o que falhou.
@@ -369,7 +371,7 @@ function gsc_listing_form(int $id = 0): void {
     $description_value = $old ? sanitize_textarea_field(gsc_input($old, 'description')) : ($item->post_content ?? '');
     $category_value = $old ? absint(gsc_input($old, 'category')) : (is_array($category) ? ($category[0] ?? 0) : 0);
     ?>
-    <section class="gsc-panel">
+    <section class="gsc-panel" id="cadastrar-negocio">
         <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
         <p><?php echo $id && $item->post_status === 'publish' ? 'As alterações voltam para revisão. O perfil sai da busca temporariamente após o envio.' : 'Comece com o nome e a categoria. Você pode complementar o perfil antes de enviar.'; ?></p>
         <p class="gsc-preview-jump"><a href="#gsc-previa">Ver a prévia do perfil</a></p>
@@ -451,11 +453,21 @@ add_shortcode('gsc_dashboard', static function (): string {
             </article>
         <?php endforeach; ?>
     </div>
-    <?php if ($id ? gsc_owns($id) && in_array(get_post_status($id), ['draft', 'pending', 'publish', 'gsc_returned'], true) : (current_user_can('moderate_gsc_directory') || count($items) < gsc_listing_limit($user->ID))) {
-        gsc_listing_form($id);
-    } elseif (!$id) {
-        echo '<p class="gsc-notice">Você atingiu o limite de perfis do seu plano. Para cadastrar outro negócio, <a href="' . esc_url(gsc_route('planos')) . '">conheça os planos</a>.</p>';
-    } ?>
+    <?php
+    $can_add = current_user_can('moderate_gsc_directory') || count($items) < gsc_listing_limit($user->ID);
+    if ($id) {
+        if (gsc_owns($id) && in_array(get_post_status($id), ['draft', 'pending', 'publish', 'gsc_returned'], true)) {
+            gsc_listing_form($id);
+        }
+    } elseif (!$can_add) {
+        echo '<p class="gsc-notice">Você atingiu o limite de ' . esc_html((string) count($items)) . ' perfil(is) do seu plano. Para cadastrar outro negócio, <a href="' . esc_url(gsc_route('planos')) . '">conheça os planos</a>.</p>';
+    } elseif (!$items || isset($_GET['novo'])) {
+        gsc_listing_form(0);
+    } else {
+        // Quem já tem negócio cadastrado vê um botão, em vez de um formulário vazio no fim da página.
+        echo '<p class="gsc-add-business"><a class="gsc-button" href="' . esc_url(gsc_route('painel', ['novo' => 1]) . '#cadastrar-negocio') . '">+ Adicionar outro negócio</a></p>';
+    }
+    ?>
     <section class="gsc-panel">
         <h2>Sua conta</h2>
         <p><?php echo esc_html($user->user_email); ?></p>
