@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.10
+Version: 1.0.11
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -282,6 +282,10 @@ h3 { font-size: 1.2rem; }
 .gsc-preview { border: 2px dashed #7b7592; border-radius: 16px; padding: 1.1rem; background: #faf8ff; min-width: 0; }
 .gsc-preview h3 { margin: 0 0 .35rem; font-size: 1.15rem; }
 .gsc-preview h4 { margin: 1.2rem 0 .5rem; font-size: .95rem; color: var(--gsc-muted); text-transform: uppercase; letter-spacing: .06em; }
+.screen-reader-text { border: 0; clip: rect(1px, 1px, 1px, 1px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; width: 1px; word-wrap: normal !important; }
+.gsc-completeness { margin: .6rem 0; }
+.gsc-completeness label { font-weight: 700; font-size: .94rem; }
+.gsc-completeness progress { display: block; width: 100%; height: 12px; margin: .3rem 0; accent-color: var(--gsc-accent); }
 .gsc-preview__meter progress { width: 100%; height: 14px; accent-color: var(--gsc-accent); }
 .gsc-preview__meter-label { font-weight: 700; }
 .gsc-preview__card { max-width: 22rem; pointer-events: none; }
