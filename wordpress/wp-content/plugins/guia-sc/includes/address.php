@@ -235,6 +235,7 @@ function gsc_enqueue_address(): void {
 add_action('wp_enqueue_scripts', static function (): void {
     if (is_page('painel') && current_user_can('gsc_submit_business')) {
         gsc_enqueue_address();
+        wp_enqueue_script('gsc-preview', plugins_url('assets/preview.js', GSC_PLUGIN), [], GSC_VERSION . '.1', true);
     }
 });
 add_action('admin_enqueue_scripts', static function (string $hook): void {

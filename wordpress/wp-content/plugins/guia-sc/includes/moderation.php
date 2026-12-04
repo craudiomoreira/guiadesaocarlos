@@ -298,6 +298,69 @@ add_filter('wp_insert_post_data', static function (array $data, array $requested
     return $data;
 }, 10, 2);
 
+/**
+ * Prévia ao vivo do perfil. O HTML reaproveita as classes do cartão da busca e da página do perfil;
+ * o script assets/preview.js preenche os textos conforme a pessoa digita (só textContent, nunca HTML).
+ */
+function gsc_preview_panel(int $id): void {
+    $existing_gallery = [];
+    if ($id) {
+        foreach (gsc_profile($id)['gallery'] as $attachment) {
+            $url = wp_get_attachment_image_url((int) $attachment, 'medium');
+            if ($url) {
+                $existing_gallery[] = ['id' => (int) $attachment, 'url' => $url];
+            }
+        }
+    }
+    $data = [
+        'days' => gsc_weekdays(),
+        'cover' => $id && has_post_thumbnail($id) ? (string) get_the_post_thumbnail_url($id, 'large') : '',
+        'gallery' => $existing_gallery,
+    ];
+    ?>
+    <aside class="gsc-preview" id="gsc-previa" aria-labelledby="gsc-previa-title" data-gsc-preview="<?php echo esc_attr(wp_json_encode($data)); ?>">
+        <h3 id="gsc-previa-title">Prévia do seu perfil</h3>
+        <p class="gsc-help">Veja como o negócio aparece enquanto você preenche. O perfil só entra no site depois da revisão.</p>
+
+        <div class="gsc-preview__meter">
+            <label for="gsc-previa-progress" class="gsc-preview__meter-label">Perfil <span data-preview="percent">0</span>% completo</label>
+            <progress id="gsc-previa-progress" max="100" value="0" data-preview="progress"></progress>
+            <p class="gsc-help" data-preview="missing"></p>
+        </div>
+
+        <h4>Na busca</h4>
+        <article class="gsc-card gsc-listing gsc-preview__card" aria-hidden="true">
+            <span class="gsc-card__cover"><img alt="" data-preview="card-image" hidden><span data-preview="card-placeholder">⌖</span></span>
+            <div class="gsc-card__body">
+                <p class="gsc-kicker" data-preview="card-kicker">Negócio local</p>
+                <h3 data-preview="card-title">Nome do seu negócio</h3>
+                <p data-preview="card-district"></p>
+            </div>
+        </article>
+
+        <h4>Na página do perfil</h4>
+        <div class="gsc-preview__profile">
+            <p class="gsc-kicker" data-preview="kicker">Categoria</p>
+            <p class="gsc-preview__title" data-preview="title">Nome do seu negócio</p>
+            <p data-preview="location"></p>
+            <img class="gsc-entry-cover" alt="" data-preview="cover" hidden>
+            <p data-preview="description"></p>
+            <div data-preview="services-box" hidden><strong>Serviços</strong><p data-preview="services"></p></div>
+            <div class="gsc-gallery" data-preview="gallery" hidden></div>
+            <div class="gsc-panel gsc-preview__info">
+                <strong>Informações do negócio</strong>
+                <p data-preview="address-box" hidden><strong>Endereço</strong><br><span data-preview="address"></span></p>
+                <p data-preview="area-box" hidden><strong>Área de atendimento</strong><br><span data-preview="area"></span></p>
+                <div class="gsc-profile-hours" data-preview="hours-box" hidden><strong>Horários de funcionamento</strong><dl data-preview="hours"></dl></div>
+                <p data-preview="hours-text-box" hidden><strong>Horário</strong><br><span data-preview="hours-text"></span></p>
+                <div class="gsc-actions gsc-contact-links" data-preview="contacts"></div>
+                <p data-preview="no-contact">Este perfil ainda não disponibilizou um canal de contato.</p>
+            </div>
+        </div>
+    </aside>
+    <?php
+}
+
 function gsc_listing_form(int $id = 0): void {
     $item = $id ? get_post($id) : null;
     $category = $id ? wp_get_object_terms($id, GSC_CATEGORY, ['fields' => 'ids']) : [];
@@ -309,6 +372,8 @@ function gsc_listing_form(int $id = 0): void {
     <section class="gsc-panel">
         <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
         <p><?php echo $id && $item->post_status === 'publish' ? 'As alterações voltam para revisão. O perfil sai da busca temporariamente após o envio.' : 'Comece com o nome e a categoria. Você pode complementar o perfil antes de enviar.'; ?></p>
+        <p class="gsc-preview-jump"><a href="#gsc-previa">Ver a prévia do perfil</a></p>
+        <div class="gsc-editor">
         <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('submit_profile')); ?>" method="post" enctype="multipart/form-data">
             <input type="hidden" name="listing" value="<?php echo esc_attr($id); ?>">
             <?php wp_nonce_field('gsc_submit_profile_' . $id); ?>
@@ -325,6 +390,8 @@ function gsc_listing_form(int $id = 0): void {
             <?php gsc_profile_form_fields($id); ?>
             <button class="gsc-button" type="submit">Enviar para revisão</button>
         </form>
+        <?php gsc_preview_panel($id); ?>
+        </div>
     </section>
     <?php
 }
