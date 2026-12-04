@@ -19,6 +19,12 @@ add_action('template_redirect', static function (): void {
     if (!isset($methods[$step])) {
         return;
     }
+    // Estas rotas nunca podem vir do cache: cada visita gera um "state" e um cookie próprios.
+    // Sem isto o LiteSpeed Cache guardava o redirecionamento ao Google, e o cookie não era enviado.
+    do_action('litespeed_control_set_nocache', 'guia-sc oauth');
+    if (!headers_sent()) {
+        header('X-LiteSpeed-Cache-Control: no-cache');
+    }
     // OAuth returns on the public origin, including at hosts that protect /wp-admin.
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== $methods[$step]) {
         nocache_headers();

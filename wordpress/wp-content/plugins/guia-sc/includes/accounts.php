@@ -453,8 +453,12 @@ function gsc_oauth_cookie(string $value, int $expires): void {
 
 function gsc_google_start(): never {
     nocache_headers();
-    if (!gsc_google_configured() || !gsc_limit_requests('oauth', 12)) {
+    if (!gsc_google_configured()) {
         gsc_redirect(gsc_route('entrar', ['aviso' => 'google']));
+    }
+    if (!gsc_limit_requests('oauth', 30)) {
+        update_option('gsc_google_last_failure', ['reason' => 'limite_de_tentativas_no_inicio', 'time' => time()], false);
+        gsc_redirect(gsc_route(get_current_user_id() ? 'painel' : 'entrar', ['aviso' => get_current_user_id() ? 'google' : 'tentativas']));
     }
     $user = get_current_user_id();
     if ($user) {
@@ -486,17 +490,35 @@ function gsc_google_return(): never {
     $state = gsc_input($_GET, 'state');
     $cookie = gsc_input($_COOKIE, 'gsc_oauth');
     $failure = gsc_route(is_user_logged_in() ? 'painel' : 'entrar', ['aviso' => 'google']);
-    if (!gsc_google_configured() || !preg_match('/^[a-f0-9]{48}$/D', $state) || !hash_equals($cookie, $state)) {
+    // Registra só o motivo técnico da falha (sem dados pessoais) para diagnóstico: opção gsc_google_last_failure.
+    $fail = static function (string $reason) use ($failure): never {
+        update_option('gsc_google_last_failure', ['reason' => $reason, 'time' => time()], false);
         gsc_redirect($failure);
+    };
+    if (!gsc_google_configured()) {
+        $fail('nao_configurado');
+    }
+    if (!preg_match('/^[a-f0-9]{48}$/D', $state)) {
+        $fail(isset($_GET['error']) ? 'google_recusou:' . sanitize_key(gsc_input($_GET, 'error')) : 'state_invalido');
+    }
+    if (!hash_equals($cookie, $state)) {
+        $fail('cookie_ausente_ou_diferente');
     }
     gsc_oauth_cookie('', time() - 3600);
     $cache_key = 'gsc_google_' . $state;
     $session = get_transient($cache_key);
     $code = gsc_input($_GET, 'code');
-    if (!is_array($session) || !delete_transient($cache_key) || $session['user'] !== get_current_user_id()
-        || empty($session['nonce']) || $code === '' || strlen($code) > 4096 || isset($_GET['error'])
-        || ($session['user'] && (empty($session['binding']) || !hash_equals($session['binding'], gsc_google_session_binding())))) {
-        gsc_redirect($failure);
+    if (!is_array($session) || !delete_transient($cache_key)) {
+        $fail('sessao_expirada');
+    }
+    if ($session['user'] !== get_current_user_id()) {
+        $fail('usuario_da_sessao_diferente');
+    }
+    if (empty($session['nonce']) || $code === '' || strlen($code) > 4096 || isset($_GET['error'])) {
+        $fail(isset($_GET['error']) ? 'google_recusou:' . sanitize_key(gsc_input($_GET, 'error')) : 'codigo_ausente');
+    }
+    if ($session['user'] && (empty($session['binding']) || !hash_equals($session['binding'], gsc_google_session_binding()))) {
+        $fail('vinculo_de_sessao');
     }
     $client = gsc_google_setting('GSC_GOOGLE_CLIENT_ID');
     $payload = gsc_google_token([
@@ -504,26 +526,29 @@ function gsc_google_return(): never {
         'redirect_uri' => gsc_google_callback_url(),
     ], $client, gsc_google_setting('GSC_GOOGLE_CLIENT_SECRET'));
     if (is_wp_error($payload) || !is_string($payload['id_token'] ?? null)) {
-        gsc_redirect($failure);
+        $fail('troca_de_codigo:' . (is_wp_error($payload) ? $payload->get_error_code() : 'sem_id_token'));
     }
     $person = gsc_google_verify_id_token($payload['id_token'], $client, $session['nonce']);
     if (is_wp_error($person)) {
-        gsc_redirect($failure);
+        $fail('id_token_invalido');
     }
     $account = gsc_google_account($person, $session['user'], $session['register']);
     if (is_wp_error($account)) {
         if ($account->get_error_code() === 'google_register') {
             gsc_redirect(gsc_route('cadastro', ['redirect_to' => $session['next']]));
         }
-        if ($account->get_error_code() === 'google_email_exists') {
-            gsc_redirect(gsc_route('entrar', ['aviso' => 'google_existe', 'redirect_to' => $session['next']]));
+        if ($account->get_error_code() === 'google_admin') {
+            gsc_redirect(gsc_route('entrar', ['aviso' => 'google_admin']));
         }
-        gsc_redirect($failure);
+        $fail('conta:' . $account->get_error_code());
     }
     if ($session['user']) {
         gsc_redirect(gsc_route('painel', ['aviso' => 'conta']));
     }
     gsc_open_session($account);
+    if (time() - (int) get_user_meta($account, '_gsc_google_linked_at', true) < 60) {
+        gsc_redirect(gsc_route('painel', ['aviso' => 'google_vinculado']));
+    }
     gsc_redirect(gsc_next_url($session['next']));
 }
 
@@ -535,12 +560,12 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
     // User metadata has no unique index on the Google subject. Serialize identity writes.
     $lock = 'gsc_google_' . substr(hash('sha256', DB_NAME . '|' . $wpdb->base_prefix), 0, 40);
     if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock)) !== '1') {
-        return $failure;
+        return new WP_Error('trava_ocupada');
     }
     try {
         $owners = get_users(['meta_key' => '_gsc_google_sub', 'meta_value' => $subject, 'fields' => 'ID', 'number' => 2, 'blog_id' => 0]);
         if (count($owners) > 1) {
-            return $failure;
+            return new WP_Error('google_em_varias_contas');
         }
         $owner = (int) ($owners[0] ?? 0);
         if ($link) {
@@ -553,10 +578,25 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
             return !$owner && add_user_meta($link, '_gsc_google_sub', $subject, true) ? $link : $failure;
         }
         if ($owner) {
-            return gsc_google_advertiser($owner) && is_email(get_userdata($owner)->user_email) ? $owner : $failure;
+            return gsc_google_advertiser($owner) && is_email(get_userdata($owner)->user_email) ? $owner : new WP_Error('conta_vinculada_invalida');
         }
-        if (email_exists($email)) {
-            return new WP_Error('google_email_exists');
+        $existing = get_user_by('email', $email);
+        if ($existing) {
+            // O Google confirmou que a pessoa controla este e-mail (email_verified), então vinculamos
+            // a conta que já existe em vez de recusar. Só contas de anunciante, nunca administradores.
+            if (!gsc_google_advertiser($existing->ID)) {
+                return new WP_Error('google_admin');
+            }
+            if (get_user_meta($existing->ID, '_gsc_google_sub', true) !== ''
+                || !add_user_meta($existing->ID, '_gsc_google_sub', $subject, true)) {
+                return new WP_Error('email_ja_vinculado_a_outro_google');
+            }
+            // Proteção contra "cadastro prévio": quem tinha criado a conta com este e-mail sem confirmá-lo
+            // perde a senha antiga e as sessões abertas. O dono real recupera o acesso pelo Google ou por "Esqueci minha senha".
+            wp_set_password(wp_generate_password(32, true, true), $existing->ID);
+            WP_Session_Tokens::get_instance($existing->ID)->destroy_all();
+            update_user_meta($existing->ID, '_gsc_google_linked_at', time());
+            return $existing->ID;
         }
         if (!$register) {
             return new WP_Error('google_register');
@@ -609,8 +649,9 @@ function gsc_account_form(string $mode): string {
         'recuperacao' => 'Se houver uma conta para este e-mail, enviaremos o link de recuperação.',
         'chave' => 'O link de recuperação expirou ou já foi usado. Solicite um novo.',
         'redefinida' => 'Senha atualizada. Entre com a nova senha.',
-        'google' => 'Não foi possível entrar com o Google. Se já tem conta, entre por e-mail e vincule o Google pelo painel.',
-    ], ['login', 'cadastro', 'nome', 'email', 'senha_curta', 'senhas', 'termos', 'tentativas', 'aguarde', 'chave', 'google']);
+        'google' => 'Não foi possível entrar com o Google. Tente de novo; se continuar, entre com e-mail e senha.',
+        'google_admin' => 'O e-mail dessa conta do Google pertence a uma conta de administração do site, que não pode entrar pelo Google. Use outra conta do Google (a de anunciante) ou entre com e-mail e senha.',
+    ], ['google_admin', 'login', 'cadastro', 'nome', 'email', 'senha_curta', 'senhas', 'termos', 'tentativas', 'aguarde', 'chave', 'google']);
     if ($reset) {
         ?>
         <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('reset')); ?>" method="post">

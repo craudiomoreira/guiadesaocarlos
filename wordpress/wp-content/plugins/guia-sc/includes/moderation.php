@@ -355,6 +355,7 @@ add_shortcode('gsc_dashboard', static function (): string {
         'acesso' => 'Este perfil não está disponível para edição.',
         'ocupado' => 'Um envio já está em andamento. Aguarde e tente novamente.',
         'conta' => 'Conta atualizada.',
+        'google_vinculado' => 'Pronto, sua conta agora entra com o Google. Por segurança, a senha antiga foi desativada. Se quiser voltar a entrar com senha, use “Esqueci minha senha” na tela de entrada.',
         'google' => 'Não foi possível vincular o Google. Use o mesmo e-mail da sua conta de anunciante.',
     ], ['nome', 'categoria', 'descricao', 'cnpj', 'dados', 'endereco', 'cep-fora', 'duplicado', 'midia', 'limite', 'acesso', 'ocupado', 'google']);
     ?>
