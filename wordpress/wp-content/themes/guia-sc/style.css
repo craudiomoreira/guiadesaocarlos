@@ -204,7 +204,8 @@ h3 { font-size: 1.2rem; }
 .gsc-card__cover img { width: 100%; height: 100%; object-fit: cover; }
 .gsc-card__body { padding: 1.15rem; }
 .gsc-card__body h3, .gsc-event-empty h3, .gsc-panel h3 { font-family: var(--gsc-font-text); font-weight: 600; }
-.gsc-card__body h3 a { color: var(--gsc-ink); }
+.gsc-card__body h3 a { color: var(--gsc-ink); text-decoration: none; }
+.gsc-card__body h3 a:hover, .gsc-card__body h3 a:focus-visible { color: var(--gsc-accent-strong); text-decoration: underline; text-underline-offset: 4px; }
 .gsc-card__body > p:last-of-type { margin-top: .4rem; color: var(--gsc-muted); }
 .gsc-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-top: .6rem; }
 .gsc-card__meta p { margin: 0; color: var(--gsc-muted); font-size: .92rem; }
