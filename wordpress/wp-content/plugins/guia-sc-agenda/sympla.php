@@ -23,6 +23,47 @@ function gsc_sympla_url(string $input): array|WP_Error {
     return ['url' => 'https://www.sympla.com.br' . rtrim($path, '/'), 'id' => $m[1]];
 }
 
+/** Somente imagens públicas do CDN da Sympla; não aceita SVG, hosts externos nem credenciais. */
+function gsc_sympla_image_url(string $url): string {
+    $p = wp_parse_url($url);
+    return is_array($p) && ($p['scheme'] ?? '') === 'https' && strtolower($p['host'] ?? '') === 'images.sympla.com.br'
+        && !isset($p['user']) && !isset($p['pass']) && !isset($p['port']) && strlen($url) <= 2000
+        && preg_match('~\.(?:jpe?g|png|webp)$~i', $p['path'] ?? '')
+        ? 'https://images.sympla.com.br' . $p['path'] : '';
+}
+
+/** Falha de capa não impede a criação do evento pendente; nunca substitui uma capa já escolhida. */
+function gsc_sympla_cover(int $post, string $url, string $title): int|WP_Error {
+    $existing = (int) get_post_thumbnail_id($post);
+    if ($existing) return $existing;
+    $url = gsc_sympla_image_url($url);
+    if (!$url) return new WP_Error('sympla_cover_url', 'A fonte não forneceu uma capa válida.');
+    $limit = 3 * MB_IN_BYTES;
+    $res = wp_safe_remote_get($url, ['timeout' => 12, 'redirection' => 0, 'limit_response_size' => $limit, 'user-agent' => gsc_imp_agent()]);
+    if (is_wp_error($res) || wp_remote_retrieve_response_code($res) !== 200) return new WP_Error('sympla_cover_http', 'Não foi possível baixar a capa.');
+    $body = (string) wp_remote_retrieve_body($res);
+    if ($body === '' || strlen($body) >= $limit) return new WP_Error('sympla_cover_size', 'A capa está vazia ou ultrapassa o limite de 3 MB.');
+    $image = @getimagesizefromstring($body);
+    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!$image || !isset($extensions[$image['mime'] ?? '']) || $image[0] * $image[1] > 40000000) return new WP_Error('sympla_cover_type', 'A capa não é uma imagem JPG, PNG ou WebP válida.');
+    if (!function_exists('media_handle_sideload')) {
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+    }
+    $temp = wp_tempnam('sympla-cover');
+    if (!$temp) return new WP_Error('sympla_cover_temp', 'Não foi possível preparar a imagem.');
+    try {
+        if (file_put_contents($temp, $body) !== strlen($body)) return new WP_Error('sympla_cover_write', 'Não foi possível salvar a capa.');
+        $attachment = media_handle_sideload(['name' => 'sympla-' . $post . '-' . substr(hash('sha256', $body), 0, 12) . '.' . $extensions[$image['mime']], 'tmp_name' => $temp], $post, $title);
+        if (is_wp_error($attachment)) return new WP_Error('sympla_cover_upload', 'Não foi possível adicionar a capa à biblioteca.');
+        update_post_meta((int) $attachment, '_wp_attachment_image_alt', $title);
+        update_post_meta((int) $attachment, '_gsc_sympla_image_source', $url);
+        if (!set_post_thumbnail($post, (int) $attachment)) return new WP_Error('sympla_cover_attach', 'A capa foi salva na biblioteca, mas precisa ser vinculada ao evento.');
+        return (int) $attachment;
+    } finally { if (is_file($temp)) wp_delete_file($temp); }
+}
+
 /** Datas públicas locais da Sympla; valida também dias e horários impossíveis. */
 function gsc_sympla_date(string $value): int {
     $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value, gsc_event_zone());
@@ -69,7 +110,7 @@ function gsc_sympla_parse(string $html, array $source): array|WP_Error {
     if (!$title || !gsc_event_ready($event)) {
         return new WP_Error('sympla_missing', 'Faltam título, local ou organizador na fonte. Cadastre manualmente após conferir.');
     }
-    return ['id' => $source['id'], 'title' => $title, 'event' => $event];
+    return ['id' => $source['id'], 'title' => $title, 'event' => $event, 'image' => gsc_sympla_image_url((string) ($e['logoUrl'] ?? ''))];
 }
 
 function gsc_sympla_existing(string $id): int {
@@ -116,13 +157,14 @@ function gsc_sympla_import(string $input): array|WP_Error {
         gsc_save_event_meta((int) $post, $event);
         $term = gsc_imp_term_id($category);
         if ($term) wp_set_object_terms((int) $post, [$term], GSC_EVENT_CATEGORY);
-        return ['id' => (int) $post, 'new' => true];
+        $cover = $parsed['image'] !== '' ? gsc_sympla_cover((int) $post, $parsed['image'], $parsed['title']) : new WP_Error('sympla_no_cover', 'A fonte não forneceu capa.');
+        return ['id' => (int) $post, 'new' => true, 'cover' => is_wp_error($cover) ? 0 : $cover, 'cover_error' => is_wp_error($cover) ? $cover->get_error_message() : ''];
     } finally { delete_option($lock); }
 }
 
 function gsc_sympla_import_form(): void { ?>
     <h2>Importar link da Sympla</h2>
-    <p>Cole o link de um evento presencial de São Carlos, SP. Ele entrará na fila de revisão, sem publicação automática. O mesmo evento não será cadastrado duas vezes.</p>
+    <p>Cole o link de um evento presencial de São Carlos, SP. Ele entrará na fila de revisão com a capa disponível na fonte, sem publicação automática. O mesmo evento não será cadastrado duas vezes.</p>
     <p><a href="https://www.sympla.com.br/eventos?s=sao%20carlos" target="_blank" rel="noopener noreferrer">Buscar eventos de São Carlos na Sympla</a> para localizar o link oficial.</p>
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <?php gsc_action_form('gsc_sympla_import'); ?>
@@ -139,5 +181,5 @@ add_action('admin_post_gsc_sympla_import', static function (): void {
     if (!is_string($input)) gsc_imp_notice('Informe um link válido da Sympla.');
     $result = gsc_sympla_import(wp_unslash($input));
     if (is_wp_error($result)) gsc_imp_notice($result->get_error_message());
-    gsc_imp_notice($result['new'] ? 'Evento da Sympla importado para revisão. Abra a fila de moderação abaixo e confira antes de publicar.' : 'Este evento já está cadastrado (inclusive se estiver na lixeira). Nenhuma cópia foi criada.');
+    gsc_imp_notice($result['new'] ? 'Evento da Sympla importado para revisão. ' . (!empty($result['cover_error']) ? 'Sem capa: ' . $result['cover_error'] . ' ' : 'Capa adicionada. ') . 'Confira na fila abaixo antes de publicar.' : 'Este evento já está cadastrado (inclusive se estiver na lixeira). Nenhuma cópia foi criada.');
 });

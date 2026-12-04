@@ -10,6 +10,12 @@ function gsc_event_zone():DateTimeZone{return new DateTimeZone('America/Sao_Paul
 function sanitize_text_field($v):string{return trim(strip_tags((string)$v));}
 function gsc_imp_norm(string $s):string{return strtolower(strtr($s,['ã'=>'a','á'=>'a','â'=>'a','ó'=>'o','ç'=>'c','São'=>'Sao']));}
 function gsc_event_ready(array $e):bool{return $e['start'] && (!$e['end'] || $e['end'] >= $e['start']) && $e['place']!=='' && $e['organizer']!=='' && $e['source']!=='' && $e['link']!=='';}
+function get_post_thumbnail_id($id):int{return (int)($GLOBALS['thumbnail']??0);}
+function media_handle_sideload($file,$post,$title){$GLOBALS['last_temp']=$file['tmp_name'];return !empty($GLOBALS['media_error'])?new WP_Error('media'):99;}
+function wp_tempnam($name){return tempnam(sys_get_temp_dir(),'gsc');}
+function wp_delete_file($file):void{unlink($file);}
+function update_post_meta($id,$key,$value):void{$GLOBALS['attachment_meta'][$key]=$value;}
+function set_post_thumbnail($id,$image):bool{return empty($GLOBALS['thumbnail_error']);}
 function current_user_can($v):bool{return $GLOBALS['allowed'];}
 function add_option($key,$value,...$unused):bool{if(isset($GLOBALS['locks'][$key]))return false;$GLOBALS['locks'][$key]=$value;return true;}
 function delete_option($key):void{unset($GLOBALS['locks'][$key]);}
@@ -40,6 +46,19 @@ check(!is_wp_error($source)&&$source['url']==='https://www.sympla.com.br/evento/
 foreach(['http://www.sympla.com.br/evento/a/1','https://sympla.com.br.evil.test/evento/a/1','https://www.sympla.com.br@127.0.0.1/evento/a/1','https://www.sympla.com.br:444/evento/a/1','https://www.sympla.com.br/eventos?s=sao','https://www.sympla.com.br/evento/a/%31'] as $bad)check(code(gsc_sympla_url($bad),'sympla_url'),'recusa URL '.$bad);
 check(!is_wp_error(gsc_sympla_url('https://sympla.com.br/teste__3645503')),'aceita link legado');
 check(!is_wp_error(gsc_sympla_parse(page($base),$source)),'extrai evento válido');
+check(gsc_sympla_image_url('https://images.sympla.com.br/capa.jpg?x=2') === 'https://images.sympla.com.br/capa.jpg', 'aceita capa do CDN');
+foreach (['http://images.sympla.com.br/x.jpg','https://evil.test/x.jpg','https://images.sympla.com.br/x.svg','https://images.sympla.com.br:443/x.jpg','https://a@images.sympla.com.br/x.jpg'] as $badImage) check(gsc_sympla_image_url($badImage) === '', 'recusa imagem externa ou insegura');
+$GLOBALS['thumbnail']=17;check(gsc_sympla_cover(1,'https://images.sympla.com.br/x.jpg','Teste')===17, 'preserva capa já escolhida');$GLOBALS['thumbnail']=0;
+check(code(gsc_sympla_cover(1,'https://evil.test/x.jpg','Teste'),'sympla_cover_url'),'recusa origem de capa antes da rede');
+$png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6mMAAAAAASUVORK5CYII=');
+$GLOBALS['calls']=0;$GLOBALS['response']=['code'=>200,'body'=>$png];check(gsc_sympla_cover(1,'https://images.sympla.com.br/x.png','Capa de teste')===99&&!is_file($GLOBALS['last_temp']),'anexa imagem válida e limpa temporário');
+check($GLOBALS['attachment_meta']['_wp_attachment_image_alt']==='Capa de teste','salva texto alternativo');
+$GLOBALS['media_error']=true;check(code(gsc_sympla_cover(1,'https://images.sympla.com.br/x.png','Teste'),'sympla_cover_upload')&&!is_file($GLOBALS['last_temp']),'falha de mídia limpa temporário');$GLOBALS['media_error']=false;
+$GLOBALS['thumbnail_error']=true;check(code(gsc_sympla_cover(1,'https://images.sympla.com.br/x.png','Teste'),'sympla_cover_attach'),'informa falha ao vincular capa');$GLOBALS['thumbnail_error']=false;
+
+$GLOBALS['calls']=0;$GLOBALS['response']=['code'=>200,'body'=>'<html>não é imagem</html>'];check(code(gsc_sympla_cover(1,'https://images.sympla.com.br/x.jpg','Teste'),'sympla_cover_type'),'valida os bytes da capa');
+$GLOBALS['response']=['code'=>200,'body'=>str_repeat('x',3*MB_IN_BYTES)];check(code(gsc_sympla_cover(1,'https://images.sympla.com.br/x.jpg','Teste'),'sympla_cover_size'),'limita tamanho de capa');
+
 check(gsc_sympla_public_note('Importado da Sympla; confira as informações antes de aprovar.') === '', 'oculta aviso editorial legado');
 check(gsc_sympla_public_note('Entrada gratuita; leve um documento.') === 'Entrada gratuita; leve um documento.', 'preserva observação pública útil');
 check(gsc_sympla_parse(page($base),$source)['event']['note'] === '', 'instrução editorial não vira observação pública');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos – Agenda
  * Description: Agenda editorial local, curadoria de fim de semana e rascunhos de divulgação.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Requires Plugins: guia-sc

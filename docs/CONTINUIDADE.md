@@ -51,3 +51,7 @@ O plugin WordPress mantém as fontes RSS a cada 12 horas pelo WP-Cron; Sympla é
 ## Correção de observação pública (04/12/2026)
 
 O usuário aprovou o evento Sympla e apontou o aviso editorial exposto ao público. Corrigida a importação para não preencher a observação pública com instruções de moderação. O leitor de dados da agenda também suprime exatamente a frase legada em eventos já cadastrados, preservando outras observações. Agenda 1.0.2. Testes cobrem nota vazia em novas importações, supressão do texto legado e preservação de nota pública útil. Correção publicada e verificada como visitante: evento 88 responde HTTP 200, título e local preservados e frase ausente do HTML público. Revisão de código 3a7a811, plugin de Agenda 1.0.2, dois backups DPAPI validados e hashes remotos conferidos. Recibo privado .local/deploy-sympla-note-20261204.json.
+
+## Capas e nova coleta Sympla (04/12/2026)
+
+Usuário pediu mais eventos de São Carlos e download de capa. Implementada capa do CDN da Sympla com validação de bytes, tamanho e host, preservando capa existente e mantendo revisão pendente se falhar. Agenda 1.0.3. Testes isolados cobrem sucesso, falhas de mídia e limpeza de temporários. Coleta e publicação desta melhoria em andamento.
