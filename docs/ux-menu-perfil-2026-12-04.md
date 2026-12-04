@@ -29,6 +29,7 @@
 
 ## Limites e publicação
 
-- PHP não disponível no terminal: lint PHP e teste integrado do cartão autenticado no WordPress ainda pendentes.
-- Alterações locais; sem publicação em produção ou envio de commit ao GitHub nesta tarefa.
+- Os dois arquivos PHP passaram pelo analisador sintático php-parser (PHP 8.3). Não há PHP CLI local; após o deploy, páginas públicas e o painel autenticado renderizaram normalmente.
+- Publicado no WordPress e enviado à main do GitHub na revisão de código 4da35d5. Cinco backups DPAPI validados; cinco hashes conferidos e cache limpo.
+- Conferência de produção: menu em 390 px, desktop 1024/1440 px sem overflow, pendência Serviços no painel leva foco ao campo correto, resumo no início da edição exibe 88%. Nenhum perfil real foi salvo durante a conferência.
 - Tema 1.0.13; plugin principal 1.1.13 para atualizar o cache dos assets na futura publicação.

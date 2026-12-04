@@ -18,7 +18,11 @@ Sintaxe dos dois scripts JavaScript e git diff --check passaram. Prévia local d
 
 ## Publicação
 
-Autorizada pelo usuário em 04/12/2026, mas bloqueada: o AI Connector retornou HTTP 401 dtai_no_auth na leitura de /info. Nenhum arquivo remoto foi escrito nesta tentativa. Restabelecer o acesso local, conferir identidade e hashes, fazer backup e publicar somente os cinco arquivos alterados em wp-content. Não executar o deploy integral de primeira instalação.
+Publicada e conferida em 04/12/2026 no WordPress público. Revisão de código: `4da35d58a1ef06d2752a3964611b48afb8afb59a`, já enviada à main do GitHub. Foram atualizados somente os cinco arquivos desta entrega; backups DPAPI validados e hashes remotos conferidos. Tema ativo 1.0.13 e plugin principal 1.1.13. Recibo privado: `.local/deploy-ux-20261204.json`.
+
+Home, cadastro, entrada e diretório responderam HTTP 200. Em produção, menu modal com links de 48 px conferido em 390 px; Escape fecha o painel; desktop 1024/1440 px sem transbordamento. No painel autenticado, a pendência Serviços levou o foco ao campo correto e o resumo no início da edição mostrou 88% e o item faltante. Nenhum perfil real foi salvo ou alterado nessa conferência.
+
+O erro inicial de autenticação foi resolvido interpretando corretamente os campos do arquivo local atualizado. Não houve falha de deploy nem necessidade de rollback. As credenciais continuam privadas e fora do Git.
 
 ## Sincronização entre computadores
 
@@ -31,5 +35,5 @@ Arquivos desktop.ini copiados para .git/refs bloquearam fetch. Foram preservados
 ## Próximos passos
 
 1. Confirmar main no GitHub e estado local antes de editar.
-2. Restabelecer AI Connector, validar PHP/fluxo WordPress e publicar a entrega com backup e verificação.
-3. Atualizar este registro com o resultado real. Testar o gesto em aparelho físico.
+2. Retomar a próxima tarefa solicitada pelo usuário; esta entrega de menu/pendências já está publicada.
+3. Na próxima oportunidade, testar o gesto em aparelho físico. Atualizar este registro a cada entrega.
