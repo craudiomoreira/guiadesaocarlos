@@ -465,7 +465,14 @@ add_shortcode('gsc_dashboard', static function (): string {
                     <label for="gsc-comp-<?php echo esc_attr($item->ID); ?>">Perfil <?php echo esc_html((string) $completeness['percent']); ?>% completo</label>
                     <progress id="gsc-comp-<?php echo esc_attr($item->ID); ?>" max="100" value="<?php echo esc_attr((string) $completeness['percent']); ?>"></progress>
                     <?php if ($completeness['missing'] && $item->post_status !== 'gsc_suspended') : ?>
-                        <p class="gsc-help">Falta: <?php echo esc_html(implode(', ', $completeness['missing'])); ?>. <a href="<?php echo esc_url(gsc_route('painel', ['editar' => $item->ID])); ?>">Completar perfil<span class="screen-reader-text"> de <?php echo esc_html($item->post_title); ?></span></a></p>
+                        <div class="gsc-profile-pending">
+                            <p><strong>Para completar seu perfil, falta:</strong></p>
+                            <ul><?php foreach ($completeness['missing'] as $missing) :
+                                $targets = ['nome' => 'title', 'categoria' => 'category', 'descrição' => 'description', 'foto de capa' => 'gsc_cover', 'contato visível' => 'whatsapp', 'horários' => 'hours', 'endereço ou área de atendimento' => 'area', 'serviços' => 'services']; ?>
+                                <li><a href="<?php echo esc_url(gsc_route('painel', ['editar' => $item->ID]) . '#gsc-field-' . $targets[$missing]); ?>"><?php echo esc_html(ucfirst($missing)); ?></a></li>
+                            <?php endforeach; ?></ul>
+                            <?php if (in_array('contato visível', $completeness['missing'], true)) : ?><p>Preencha um contato e marque a opção “Exibir” para mostrá-lo no perfil.</p><?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
                 <div class="gsc-actions">

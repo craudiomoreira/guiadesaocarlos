@@ -16,6 +16,48 @@
     function show(node, visible) { if (node) { node.hidden = !visible; } }
     function text(name, content) { var n = el(name); if (n) { n.textContent = content; } }
 
+    var targets = {'nome': 'title', 'categoria': 'category', 'descrição': 'description', 'foto de capa': 'gsc_cover', 'contato visível': 'whatsapp', 'horários': 'hours', 'endereço ou área de atendimento': 'area', 'serviços': 'services'};
+    Object.keys(targets).forEach(function (key) {
+        var input = field(targets[key]);
+        if (input && !input.id) input.id = 'gsc-field-' + targets[key];
+    });
+    var summary = document.createElement('div');
+    summary.className = 'gsc-profile-pending';
+    summary.setAttribute('aria-live', 'polite');
+    form.querySelector('input, select, textarea').before(summary);
+    var lastMissing = null;
+    function updateSummary(missing, percent) {
+        var signature = missing.join('|');
+        if (signature === lastMissing) return;
+        lastMissing = signature;
+        summary.textContent = '';
+        var title = document.createElement('strong');
+        title.textContent = 'Perfil ' + percent + '% completo';
+        var heading = document.createElement('p');
+        heading.appendChild(title);
+        summary.appendChild(heading);
+        var message = document.createElement('p');
+        message.textContent = missing.length ? 'Para completar seu perfil, preencha:' : 'Tudo preenchido. Agora é só enviar para revisão.';
+        summary.appendChild(message);
+        var list = document.createElement('ul');
+        missing.forEach(function (key) {
+            var input = field(targets[key]);
+            if (!input) return;
+            var item = document.createElement('li');
+            var link = document.createElement('a');
+            link.href = '#' + input.id;
+            link.textContent = key.charAt(0).toUpperCase() + key.slice(1);
+            link.addEventListener('click', function (event) { event.preventDefault(); input.scrollIntoView({block: 'center'}); input.focus({preventScroll: true}); });
+            item.appendChild(link); list.appendChild(item);
+        });
+        summary.appendChild(list);
+        if (missing.indexOf('contato visível') !== -1) {
+            var hint = document.createElement('p');
+            hint.textContent = 'Preencha um contato e marque a opção “Exibir” para mostrá-lo no perfil.';
+            summary.appendChild(hint);
+        }
+    }
+
     var urls = [];
     function releaseUrls() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
     function fileUrl(file) { var u = URL.createObjectURL(file); urls.push(u); return u; }
@@ -156,6 +198,7 @@
         var done = checks.filter(function (c) { return c[1]; }).length;
         var percent = Math.round(done / checks.length * 100);
         var missing = checks.filter(function (c) { return !c[1]; }).map(function (c) { return c[0]; });
+        updateSummary(missing, percent);
         text('percent', String(percent));
         var progress = el('progress');
         if (progress) { progress.value = percent; }
@@ -166,4 +209,7 @@
     form.addEventListener('change', schedule);
     window.addEventListener('pagehide', releaseUrls);
     render();
+    var fragment = location.hash.slice(1);
+    var destination = document.getElementById(fragment) || (fragment.indexOf('gsc-field-') === 0 ? field(fragment.slice(10)) : null);
+    if (destination && form.contains(destination)) { destination.scrollIntoView({block: 'center'}); destination.focus({preventScroll: true}); }
 }());

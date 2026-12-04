@@ -2,25 +2,62 @@
     const button = document.querySelector('.gsc-menu-toggle');
     const nav = document.getElementById('gsc-primary-nav');
     const mobile = matchMedia('(max-width: 900px)');
-    if (!button || !nav) return;
-
+    if (!button || !nav || typeof HTMLDialogElement === 'undefined') return;
+    const home = document.createComment('menu principal');
+    nav.before(home);
+    const drawer = document.createElement('dialog');
+    drawer.className = 'gsc-menu-drawer';
+    drawer.setAttribute('aria-label', 'Menu principal');
+    const heading = document.createElement('div');
+    heading.className = 'gsc-menu-drawer__heading';
+    const title = document.createElement('strong');
+    title.textContent = 'Menu do Guia';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'gsc-menu-close';
+    close.textContent = 'Fechar menu ×';
+    heading.append(title, close);
+    drawer.append(heading);
+    document.body.append(drawer);
+    let savedOverflow = '';
     function setOpen(open) {
-        button.setAttribute('aria-expanded', String(open));
-        nav.hidden = mobile.matches && !open;
+        if (open && mobile.matches && !drawer.open) {
+            savedOverflow = document.documentElement.style.overflow;
+            drawer.showModal();
+            document.documentElement.style.overflow = 'hidden';
+        } else if (!open && drawer.open) drawer.close();
+        button.setAttribute('aria-expanded', String(drawer.open));
     }
-
-    function sync() {
-        button.hidden = !mobile.matches;
-        setOpen(false);
-    }
-
-    button.addEventListener('click', () => setOpen(button.getAttribute('aria-expanded') !== 'true'));
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && mobile.matches && button.getAttribute('aria-expanded') === 'true') {
-            setOpen(false);
-            button.focus();
-        }
+    drawer.addEventListener('close', () => {
+        document.documentElement.style.overflow = savedOverflow;
+        button.setAttribute('aria-expanded', 'false');
+        if (mobile.matches) button.focus();
     });
+    button.addEventListener('click', () => setOpen(!drawer.open));
+    close.addEventListener('click', () => setOpen(false));
+    drawer.addEventListener('click', event => {
+        const rect = drawer.getBoundingClientRect();
+        if (event.target.closest('a') || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setOpen(false);
+    });
+    // Swipe to close the panel. Opening remains a visible button, avoiding browser edge gestures.
+    let start = null;
+    drawer.addEventListener('touchstart', event => {
+        start = event.touches.length === 1 ? {x: event.touches[0].clientX, y: event.touches[0].clientY} : null;
+    }, {passive: true});
+    drawer.addEventListener('touchend', event => {
+        if (!start || !event.changedTouches.length) return;
+        const touch = event.changedTouches[0];
+        if (touch.clientX - start.x > 75 && Math.abs(touch.clientY - start.y) < 45) setOpen(false);
+        start = null;
+    }, {passive: true});
+    drawer.addEventListener('touchcancel', () => { start = null; });
+    function sync() {
+        setOpen(false);
+        button.hidden = !mobile.matches;
+        nav.hidden = false;
+        if (mobile.matches) drawer.append(nav);
+        else home.after(nav);
+    }
     mobile.addEventListener('change', sync);
     sync();
 })();

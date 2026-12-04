@@ -1,7 +1,7 @@
 /*
 Theme Name: Guia de São Carlos
 Description: Tema do portal local de comércio, serviços e agenda em São Carlos, SP.
-Version: 1.0.12
+Version: 1.0.13
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: guia-sc
@@ -450,4 +450,28 @@ ul.page-numbers { display: flex; flex-wrap: wrap; gap: .8rem; padding-inline-sta
 }
 @media (prefers-reduced-motion: no-preference) {
     .gsc-button, .gsc-category, .gsc-shortcut { transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+}
+
+/* Menu lateral e pendências do perfil, em celular e desktop. */
+.gsc-menu-drawer { position: fixed; inset: 0 0 0 auto; width: min(88vw, 360px); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 24px; border: 0; border-radius: 20px 0 0 20px; color: var(--gsc-dark); background: #fff; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+.gsc-menu-drawer::backdrop { background: #17122f99; }
+.gsc-menu-drawer__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.gsc-menu-close { min-height: 44px; padding: 8px; border: 1px solid var(--gsc-line); border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+.gsc-menu-drawer .gsc-primary-nav { width: 100%; }
+.gsc-menu-drawer .gsc-nav-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gsc-menu-drawer .gsc-primary-nav a { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; border-radius: 12px; background: #f4f0fc; font-size: 1.1rem; box-sizing: border-box; }
+.gsc-menu-drawer .gsc-primary-nav a:hover, .gsc-menu-drawer .gsc-primary-nav a:focus-visible { background: #e9e0ff; outline-offset: 2px; }
+.gsc-profile-pending { padding: 16px; margin: 12px 0; border: 1px solid #c6b5ed; border-left: 4px solid var(--gsc-accent); border-radius: 12px; background: #f5f1ff; color: var(--gsc-dark); font-size: 1rem; }
+.gsc-profile-pending p { margin: 0 0 8px; }
+.gsc-profile-pending ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.gsc-profile-pending a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 10px; border: 1px solid #c6b5ed; border-radius: 8px; background: #fff; color: var(--gsc-dark); text-decoration: underline; box-sizing: border-box; }
+.gsc-profile-pending a:focus-visible { outline: 3px solid var(--gsc-accent); outline-offset: 2px; }
+.gsc-form input, .gsc-form select, .gsc-form textarea { scroll-margin-block: 28px; }
+@media (prefers-reduced-motion: no-preference) { .gsc-menu-drawer[open] { animation: gsc-menu-enter .2s ease-out; } @keyframes gsc-menu-enter { from { transform: translateX(100%); } to { transform: translateX(0); } } }
+
+@media (min-width: 901px) and (max-width: 1180px) {
+    .gsc-header { flex-wrap: wrap; padding-block: 14px; gap: 12px 20px; }
+    .gsc-header__actions { margin-left: auto; }
+    .gsc-primary-nav { order: 3; width: 100%; }
+    .gsc-primary-nav .gsc-nav-list { flex-wrap: wrap; justify-content: center; gap: 8px 24px; }
 }
