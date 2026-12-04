@@ -282,6 +282,30 @@ function gsc_contact_links(array $channels): array {
     return $out;
 }
 
+/** Horário de hoje e um atalho de contato (só canais marcados como públicos) no cartão da lista. */
+function gsc_card_hours_contact(int $id): void {
+    $days = array_keys(gsc_weekdays());
+    $today = $days[((int) wp_date('N')) - 1] ?? '';
+    $week = gsc_weekly_hours($id);
+    $profile = gsc_profile($id);
+    $hours = $week ? ($week[$today] ?? '') : trim((string) $profile['hours']);
+    $hours_label = $week ? 'Hoje: ' . ($hours !== '' ? $hours : 'fechado') : ($hours !== '' ? 'Horário: ' . $hours : '');
+    $links = gsc_contact_links(array_filter(
+        array_intersect_key($profile, array_flip($profile['public_contacts'])),
+        static fn ($value): bool => is_string($value) && $value !== ''
+    ));
+    $link = $links['whatsapp'] ?? $links['phone'] ?? null;
+    if ($hours_label === '' && !$link) {
+        return;
+    }
+    ?>
+    <div class="gsc-card__meta">
+        <?php if ($hours_label !== '') : ?><p class="gsc-card__hours"><?php echo esc_html(mb_strimwidth($hours_label, 0, 70, '…')); ?></p><?php endif; ?>
+        <?php if ($link) : ?><a class="gsc-card__contact" href="<?php echo esc_url($link[1], ['https', 'http', 'tel']); ?>"<?php echo str_starts_with($link[1], 'http') ? ' rel="noopener" target="_blank"' : ''; ?>><?php echo esc_html($link[0]); ?><span class="screen-reader-text"> de <?php echo esc_html(get_the_title($id)); ?></span></a><?php endif; ?>
+    </div>
+    <?php
+}
+
 function gsc_business_card(int $id): void {
     $categories = get_the_terms($id, GSC_CATEGORY);
     $districts = get_the_terms($id, GSC_DISTRICT);
@@ -294,6 +318,7 @@ function gsc_business_card(int $id): void {
             <p class="gsc-kicker"><?php echo esc_html(get_post_type($id) === 'post' ? 'Notícias' : (is_array($categories) ? $categories[0]->name : 'Negócio local')); ?></p>
             <h3><a href="<?php echo esc_url(get_permalink($id)); ?>"><?php echo esc_html(get_the_title($id)); ?></a></h3>
             <?php if (is_array($districts)) : ?><p><?php echo esc_html($districts[0]->name); ?></p><?php endif; ?>
+            <?php if (get_post_type($id) === GSC_BUSINESS) { gsc_card_hours_contact($id); } ?>
         </div>
     </article>
     <?php
