@@ -226,7 +226,7 @@ function gsc_event_card(WP_Post $item): void {
     $event = gsc_event_fields($item->ID);
     ?>
     <article class="gsc-card gsc-event">
-        <?php if (has_post_thumbnail($item)) : ?><a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($item)); ?>" aria-label="<?php echo esc_attr($item->post_title); ?>"><?php echo get_the_post_thumbnail($item, 'medium_large', ['loading' => 'lazy']); ?></a><?php endif; ?>
+        <?php if (has_post_thumbnail($item)) : ?><a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($item)); ?>" tabindex="-1" aria-hidden="true"><?php echo get_the_post_thumbnail($item, 'medium_large', ['loading' => 'lazy']); ?></a><?php endif; ?>
         <div class="gsc-card__body">
             <p class="gsc-kicker"><?php echo esc_html(match ($event['state']) {
                 'canceled' => 'Cancelado', 'changed' => 'Programação alterada',
