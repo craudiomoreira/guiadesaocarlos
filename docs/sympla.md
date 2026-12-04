@@ -28,3 +28,7 @@ Busca diária complementar no Codex às 9h, horário de São Paulo, com horizont
 ## Capas (Agenda 1.0.3)
 
 O importador baixa a capa pública disponível em images.sympla.com.br, valida HTTPS/host, bytes JPG/PNG/WebP, limite de 3 MB e dimensões, salva na biblioteca WordPress e vincula como imagem destacada. Não substitui capa já escolhida. Falhas de capa são informadas e não impedem o evento pendente. Imagens não entram no Git.
+
+## Aprovar vários eventos de uma vez
+
+Na tabela Agenda do Guia, marque as caixas dos eventos revisados, escolha Publicar selecionados em Ações em massa e clique em Aplicar. A agenda confere os dados obrigatórios e permissões individualmente e informa quantos foram publicados, ignorados ou falharam. A seleção de todos usa a caixa do cabeçalho da tabela.
