@@ -127,8 +127,13 @@
   },
   "plugins/guia-sc-agenda": {
     "package": "plugins-guia-sc-agenda.zip",
-    "sha256": "8619576558802e0efb778667b1949528876f2508d025e69a72e2e8029798b309",
+    "sha256": "42e15e805f572b1eb870b24a5c5cdfe8864c92db3df25aab400746dc5a03462c",
     "files": [
+      {
+        "path": "plugins/guia-sc-agenda/assets/eventos-padrao.webp",
+        "sha256": "2ead36ce6965a93509cae57de029e5ea6bcb8fefa42402bc4b7a646f7a68c45d",
+        "size": 125182
+      },
       {
         "path": "plugins/guia-sc-agenda/bulk-actions.php",
         "sha256": "df4c0aebe260ccd634e2c6fd2493ff444c5ff6e9679b739cc07f098e929c0c3f",
@@ -136,8 +141,8 @@
       },
       {
         "path": "plugins/guia-sc-agenda/guia-sc-agenda.php",
-        "sha256": "631795151bb9dec8bfe0640d905f85e01ec8400e8d394db67d690c7e22f76042",
-        "size": 16128
+        "sha256": "d850d7c74289679ec4b1da797dbb3fe64924402c9b427b45580ce4f3f19cfc57",
+        "size": 16695
       },
       {
         "path": "plugins/guia-sc-agenda/importer.php",
@@ -194,7 +199,7 @@
   },
   "themes/guia-sc": {
     "package": "themes-guia-sc.zip",
-    "sha256": "bb7265fa3a89d83c23820b78a56d7aa9b768e07858c7ddbb08ba81572f63030d",
+    "sha256": "af76d386abff96ec9cd52bb8efaa1cb481196a56c87d47cf1c83f21035ddc3d2",
     "files": [
       {
         "path": "themes/guia-sc/404.php",
@@ -268,8 +273,8 @@
       },
       {
         "path": "themes/guia-sc/single-gsc_evento.php",
-        "sha256": "58a1273268dc09ecd442c845b3942a3befc969ce60965c88ad2eec1cf468feca",
-        "size": 1821
+        "sha256": "7b36d84a92490bdbddd7b8650c1de1f931274006c7b8eef2f9bf76f22cafff3c",
+        "size": 1836
       },
       {
         "path": "themes/guia-sc/single-gsc_negocio.php",
@@ -278,7 +283,7 @@
       },
       {
         "path": "themes/guia-sc/style.css",
-        "sha256": "bc0e189b124d66106b9c9917fe387fc34a0868a253ab6f2b29b49e794b06bb03",
+        "sha256": "fea5d74b8cc83f20dd88ec7a4ccf0093448a067ae6b8b01853e67f940b4bb640",
         "size": 33209
       },
       {

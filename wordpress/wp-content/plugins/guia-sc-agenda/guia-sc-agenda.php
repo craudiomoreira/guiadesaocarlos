@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos – Agenda
  * Description: Agenda editorial local, curadoria de fim de semana e rascunhos de divulgação.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Requires Plugins: guia-sc
@@ -231,11 +231,22 @@ function gsc_event_share_text(WP_Post $post, string $channel): string {
     return $post->post_title . "\n" . gsc_event_date($event) . ' · ' . $event['place'] . "\n" . $url;
 }
 
+/** Capa própria tem prioridade; a arte padrão não altera a mídia do evento. */
+function gsc_event_cover(WP_Post|int $post, string $size = 'medium_large', array $attr = []): string {
+    $thumbnail = get_the_post_thumbnail($post, $size, $attr);
+    if ($thumbnail !== '') {
+        return $thumbnail;
+    }
+    $class = isset($attr['class']) ? ' class="' . esc_attr($attr['class']) . '"' : '';
+    return '<img src="' . esc_url(plugins_url('assets/eventos-padrao.webp', __FILE__)) . '"'
+        . ' alt="Guia de São Carlos — Eventos" width="1672" height="941" loading="lazy" decoding="async"' . $class . '>';
+}
+
 function gsc_event_card(WP_Post $item): void {
     $event = gsc_event_fields($item->ID);
     ?>
     <article class="gsc-card gsc-event">
-        <?php if (has_post_thumbnail($item)) : ?><a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($item)); ?>" tabindex="-1" aria-hidden="true"><?php echo get_the_post_thumbnail($item, 'medium_large', ['loading' => 'lazy']); ?></a><?php endif; ?>
+        <a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($item)); ?>" tabindex="-1" aria-hidden="true"><?php echo gsc_event_cover($item, 'medium_large', ['loading' => 'lazy']); ?></a>
         <div class="gsc-card__body">
             <p class="gsc-kicker"><?php echo esc_html(match ($event['state']) {
                 'canceled' => 'Cancelado', 'changed' => 'Programação alterada',

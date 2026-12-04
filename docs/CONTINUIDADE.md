@@ -59,3 +59,7 @@ Usuário pediu mais eventos de São Carlos e download de capa. Implementada capa
 ## Publicação em massa da agenda (04/12/2026)
 
 Usuário pediu opção Publicar/checkbox na tabela da agenda. Adicionada ação nativa Publicar selecionados, usando caixas de seleção já existentes. Agenda 1.0.4. Verifica nonce bulk-posts, capacidade de publicar e editar cada registro, tipo de post e gsc_event_ready; publica somente pending/draft selecionados. Preserva publicados, privados, lixeira e agendados; informa contagens de resultado por usuário/tela. Testes isolados tests/agenda-bulk.php cobrem permissões, nonce, deduplicação de IDs, validações, erros e aviso. Nenhum evento foi selecionado/publicado durante a instalação. Publicado e confirmado no WordPress na revisão de código 3f2e5aaebabe7b4ec8ba27d1648fae47af570c48. O filtro nativo da tabela retornou Publicar selecionados e preservou Edição em massa/Lixeira. Backup DPAPI do arquivo anterior validado, dois arquivos conferidos por hash e páginas públicas HTTP 200. Recibo privado .local/deploy-agenda-bulk-20261204.json. Nenhum evento foi publicado nessa verificação.
+
+## Capa padrão de eventos (04/12/2026)
+
+Criada arte original GUIA DE SÃO CARLOS / EVENTOS em WebP, violeta/lavanda, para eventos sem imagem. Helper compartilhado cobre cartões e página individual, preservando capas próprias e status. Agenda 1.0.5 e tema 1.0.14. Publicação em preparação; conferir recibo e Git antes de considerar publicado. Ver docs/capa-padrao-eventos.md.

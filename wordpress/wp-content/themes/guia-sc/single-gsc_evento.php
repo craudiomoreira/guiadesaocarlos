@@ -7,7 +7,7 @@
         <?php $event = gsc_event_fields(get_the_ID()); ?>
         <div class="gsc-profile">
             <div class="gsc-entry">
-                <?php if (has_post_thumbnail()) { the_post_thumbnail('large', ['class' => 'gsc-entry-cover']); } ?>
+                <?php echo gsc_event_cover(get_the_ID(), 'large', ['class' => 'gsc-entry-cover']); ?>
                 <?php if ($event['state'] === 'canceled') : ?><p class="gsc-notice">Evento cancelado pelo organizador.</p>
                 <?php elseif ($event['state'] === 'changed') : ?><p class="gsc-notice">A programação foi alterada. Confira a confirmação na fonte oficial.</p>
                 <?php elseif (($event['end'] ?: $event['start']) < time()) : ?><p class="gsc-notice">Evento encerrado.</p><?php endif; ?>
