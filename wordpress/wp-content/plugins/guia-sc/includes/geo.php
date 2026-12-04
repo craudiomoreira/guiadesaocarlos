@@ -134,7 +134,7 @@ add_shortcode('gsc_map', static function (): string {
     <?php if (!$entries) : ?>
         <div class="gsc-empty"><h2>Nenhum ponto no mapa</h2><p>Os endereços autorizados aparecem aqui à medida que novos perfis são publicados.</p><a class="gsc-button" href="<?php echo esc_url(gsc_route('explorar')); ?>">Buscar no diretório</a></div>
     <?php else : ?>
-        <div id="gsc-map" class="gsc-map" aria-label="Mapa de negócios em São Carlos" data-points="<?php echo esc_attr(wp_json_encode($entries)); ?>"></div>
+        <div id="gsc-map" class="gsc-map" role="region" aria-label="Mapa de negócios em São Carlos (a lista completa de locais está abaixo)"data-points="<?php echo esc_attr(wp_json_encode($entries)); ?>"></div>
         <?php if ($truncated) : ?><p>Exibindo até 300 resultados. Use o diretório para refinar a busca.</p><?php endif; ?>
         <h2>Locais no mapa</h2>
         <ul class="gsc-location-list"><?php foreach ($entries as $entry) : ?>

@@ -181,7 +181,7 @@ function gsc_format_address(array $parts, string $district, bool $geocode = fals
 }
 
 function gsc_location_form(int $id): void {
-    $profile = gsc_profile($id);
+    $profile = function_exists('gsc_profile_with_old') ? gsc_profile_with_old($id) : gsc_profile($id);
     $parts = $profile['address_parts'];
     $district = $profile['district_input'];
     if ($district === '' && $id) {

@@ -12,9 +12,39 @@ function gsc_owns(int $id, int $user = 0): bool {
     return $user > 0 && $item && $item->post_type === GSC_BUSINESS && (int) $item->post_author === $user;
 }
 
-function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
+/** Dados digitados antes de um erro de validação (guardados em flash), para o formulário não ficar em branco. */
+function gsc_form_old(int $id): array {
+    static $cache = [];
+    if (!isset($cache[$id])) {
+        $old = gsc_flash_old();
+        $cache[$id] = $old && (int) ($old['listing'] ?? 0) === $id && !empty($old['_gsc_profile_form']) ? $old : [];
+    }
+    return $cache[$id];
+}
+
+/** Perfil salvo com os campos de contato/detalhes digitados por cima (quando há dados de um envio com erro). */
+function gsc_profile_with_old(int $id): array {
     $profile = gsc_profile($id);
-    $week = gsc_weekly_hours($id);
+    $old = gsc_form_old($id);
+    if (!$old) {
+        return $profile;
+    }
+    $typed = gsc_sanitize_profile($old, $profile);
+    foreach (['phone', 'whatsapp', 'website', 'instagram', 'public_contacts', 'services', 'hours', 'cnpj', 'area', 'address_public', 'map_public'] as $key) {
+        $profile[$key] = $typed[$key];
+    }
+    $profile['district_input'] = gsc_district_input($old, $profile);
+    $profile['address_parts'] = [
+        'cep' => sanitize_text_field(gsc_input($old, 'address_cep')), 'street' => sanitize_text_field(gsc_input($old, 'address_street')),
+        'number' => sanitize_text_field(gsc_input($old, 'address_number')), 'complement' => sanitize_text_field(gsc_input($old, 'address_complement')),
+    ];
+    return $profile;
+}
+
+function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
+    $profile = gsc_profile_with_old($id);
+    $old = gsc_form_old($id);
+    $week = $old ? gsc_clean_weekly_hours(wp_unslash($old['gsc_weekly_hours'] ?? [])) : gsc_weekly_hours($id);
     ?>
     <fieldset class="gsc-fields">
         <legend>Contatos</legend>
@@ -127,8 +157,16 @@ function gsc_submit_profile(int $user, int $id): string {
     $category = absint(gsc_input($_POST, 'category'));
     $district = absint(gsc_input($_POST, 'district'));
     $comment = trim(sanitize_textarea_field(gsc_input($_POST, 'description')));
-    if ($name === '' || mb_strlen($name) > 100 || !term_exists($category, GSC_CATEGORY)
-        || ($district && !term_exists($district, GSC_DISTRICT)) || mb_strlen($comment) > 2500) {
+    if ($name === '' || mb_strlen($name) > 100) {
+        return 'nome';
+    }
+    if (!$category || !term_exists($category, GSC_CATEGORY)) {
+        return 'categoria';
+    }
+    if (mb_strlen($comment) > 2500) {
+        return 'descricao';
+    }
+    if ($district && !term_exists($district, GSC_DISTRICT)) {
         return 'dados';
     }
     if (!$id && !current_user_can('moderate_gsc_directory')) {
@@ -153,9 +191,10 @@ function gsc_submit_profile(int $user, int $id): string {
         return $location->get_error_code();
     }
     $data = array_replace(gsc_sanitize_profile($_POST, $previous), $location);
-    if (mb_strlen($data['area']) > 120 || mb_strlen($data['hours']) > 160
-        || mb_strlen($data['services']) > 1800
-        || ($data['cnpj'] !== '' && !preg_match('/^[0-9A-Z]{12}[0-9]{2}$/D', $data['cnpj']))) {
+    if ($data['cnpj'] !== '' && !preg_match('/^[0-9A-Z]{12}[0-9]{2}$/D', $data['cnpj'])) {
+        return 'cnpj';
+    }
+    if (mb_strlen($data['area']) > 120 || mb_strlen($data['hours']) > 160 || mb_strlen($data['services']) > 1800) {
         return 'dados';
     }
     $remove = is_array($_POST['remove_gallery'] ?? null) ? array_map('absint', $_POST['remove_gallery']) : [];
@@ -206,7 +245,9 @@ function gsc_submit_profile(int $user, int $id): string {
     gsc_audit($id, 'submitted');
     gsc_metric('anuncio_enviado');
     $person = get_user_by('id', $user);
-    gsc_transactional($person->user_email, 'Seu negócio foi enviado para revisão', 'Você pode acompanhar a revisão em ' . gsc_route('painel'));
+    $email = $person->user_email;
+    $panel = gsc_route('painel');
+    gsc_after_response(static fn() => gsc_transactional($email, 'Seu negócio foi enviado para revisão', 'Você pode acompanhar a revisão em ' . $panel));
     return 'enviado';
 }
 
@@ -216,10 +257,13 @@ function gsc_submit_profile_request(): never {
     if (!current_user_can('gsc_submit_business')) {
         wp_die('Acesso restrito.', '', ['response' => 403]);
     }
+    // Termina o salvamento mesmo que o navegador feche a conexão ou o envio demore.
+    ignore_user_abort(true);
+    @set_time_limit(120);
     $user = get_current_user_id();
     $lock = 'gsc_listing_lock_' . $user;
     $result = 'ocupado';
-    if (add_option($lock, time(), '', false)) {
+    if (gsc_lock_acquire($lock, 120)) {
         try {
             $saved = $id ? gsc_payment_lock($id, static fn (): string => gsc_submit_profile($user, $id)) : gsc_submit_profile($user, $id);
             $result = is_string($saved) ? $saved : 'ocupado';
@@ -230,6 +274,14 @@ function gsc_submit_profile_request(): never {
     $query = ['aviso' => $result];
     if ($id && $result !== 'enviado' && gsc_owns($id, $user)) {
         $query['editar'] = $id;
+    }
+    if ($result !== 'enviado' && $result !== 'ocupado') {
+        // Mantém o que foi digitado (sem arquivos, e-mails ou chaves de segurança) para o usuário corrigir só o que falhou.
+        $typed = array_diff_key(wp_unslash($_POST), array_flip(['_wpnonce', '_wp_http_referer', 'action', 'gsc_hp', 'fax']));
+        $typed = array_filter($typed, static fn ($v): bool => is_string($v) || is_array($v));
+        $typed['listing'] = (string) $id;
+        $typed['_gsc_profile_form'] = '1';
+        $query['r'] = gsc_flash_store(wp_slash($typed));
     }
     gsc_redirect(gsc_route('painel', $query));
 }
@@ -249,6 +301,10 @@ add_filter('wp_insert_post_data', static function (array $data, array $requested
 function gsc_listing_form(int $id = 0): void {
     $item = $id ? get_post($id) : null;
     $category = $id ? wp_get_object_terms($id, GSC_CATEGORY, ['fields' => 'ids']) : [];
+    $old = gsc_form_old($id);
+    $title_value = $old ? trim(sanitize_text_field(gsc_input($old, 'title'))) : ($item->post_title ?? '');
+    $description_value = $old ? sanitize_textarea_field(gsc_input($old, 'description')) : ($item->post_content ?? '');
+    $category_value = $old ? absint(gsc_input($old, 'category')) : (is_array($category) ? ($category[0] ?? 0) : 0);
     ?>
     <section class="gsc-panel">
         <h2><?php echo $id ? 'Editar perfil' : 'Cadastrar negócio'; ?></h2>
@@ -256,16 +312,17 @@ function gsc_listing_form(int $id = 0): void {
         <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('submit_profile')); ?>" method="post" enctype="multipart/form-data">
             <input type="hidden" name="listing" value="<?php echo esc_attr($id); ?>">
             <?php wp_nonce_field('gsc_submit_profile_' . $id); ?>
-            <label>Nome do negócio ou serviço <input name="title" required maxlength="100" value="<?php echo esc_attr($item->post_title ?? ''); ?>"></label>
-            <label>Categoria <select name="category" required>
+            <p class="gsc-help">Campos marcados com * são obrigatórios. Fotos precisam ser escolhidas de novo se houver erro no envio.</p>
+            <label>Nome do negócio ou serviço * <input name="title" required maxlength="100" value="<?php echo esc_attr($title_value); ?>"></label>
+            <label>Categoria * <select name="category" required>
                 <option value="">Selecione</option>
                 <?php foreach (gsc_terms(GSC_CATEGORY) as $term) : ?>
-                    <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected($term->term_id, is_array($category) ? ($category[0] ?? 0) : 0); ?>><?php echo esc_html($term->name); ?></option>
+                    <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected((int) $term->term_id, (int) $category_value); ?>><?php echo esc_html($term->name); ?></option>
                 <?php endforeach; ?>
             </select></label>
             <?php gsc_location_form($id); ?>
-            <label>Descrição pública <textarea name="description" maxlength="2500" rows="4"><?php echo esc_textarea($item->post_content ?? ''); ?></textarea></label>
-            <details <?php echo $id ? 'open' : ''; ?>><summary>Completar contatos, fotos e horários</summary><?php gsc_profile_form_fields($id); ?></details>
+            <label>Descrição pública <textarea name="description" maxlength="2500" rows="4"><?php echo esc_textarea($description_value); ?></textarea></label>
+            <?php gsc_profile_form_fields($id); ?>
             <button class="gsc-button" type="submit">Enviar para revisão</button>
         </form>
     </section>
@@ -284,7 +341,11 @@ add_shortcode('gsc_dashboard', static function (): string {
     $id = absint(gsc_input($_GET, 'editar'));
     ob_start();
     gsc_request_notice([
-        'dados' => 'Confira os campos do perfil, incluindo a categoria e o endereço quando aplicável.',
+        'nome' => 'Informe o nome do negócio (até 100 caracteres).',
+        'categoria' => 'Escolha uma categoria para o negócio.',
+        'descricao' => 'A descrição passou de 2.500 caracteres. Encurte o texto.',
+        'cnpj' => 'O CNPJ informado não parece válido. Confira os 14 caracteres ou deixe o campo em branco.',
+        'dados' => 'Confira os campos do perfil. O que você digitou foi mantido abaixo.',
         'endereco' => 'Confira o CEP, a rua e o número do endereço. Se o local não tem número, use s/n.',
         'cep-fora' => 'Use um CEP do município de São Carlos, SP, ou selecione área de atendimento.',
         'duplicado' => 'Já existe um negócio com esse nome na sua conta.',
@@ -295,7 +356,7 @@ add_shortcode('gsc_dashboard', static function (): string {
         'ocupado' => 'Um envio já está em andamento. Aguarde e tente novamente.',
         'conta' => 'Conta atualizada.',
         'google' => 'Não foi possível vincular o Google. Use o mesmo e-mail da sua conta de anunciante.',
-    ]);
+    ], ['nome', 'categoria', 'descricao', 'cnpj', 'dados', 'endereco', 'cep-fora', 'duplicado', 'midia', 'limite', 'acesso', 'ocupado', 'google']);
     ?>
     <h2>Seus negócios</h2>
     <?php if (!$items) : ?><p>Cadastre seu primeiro negócio e envie o perfil para revisão.</p><?php endif; ?>
@@ -322,10 +383,10 @@ add_shortcode('gsc_dashboard', static function (): string {
             </article>
         <?php endforeach; ?>
     </div>
-    <?php if ($id ? gsc_owns($id) && in_array(get_post_status($id), ['draft', 'pending', 'publish', 'gsc_returned'], true) : count($items) < gsc_listing_limit($user->ID)) {
+    <?php if ($id ? gsc_owns($id) && in_array(get_post_status($id), ['draft', 'pending', 'publish', 'gsc_returned'], true) : (current_user_can('moderate_gsc_directory') || count($items) < gsc_listing_limit($user->ID))) {
         gsc_listing_form($id);
     } elseif (!$id) {
-        echo '<p>Você atingiu o limite de perfis disponível no seu plano.</p>';
+        echo '<p class="gsc-notice">Você atingiu o limite de perfis do seu plano. Para cadastrar outro negócio, <a href="' . esc_url(gsc_route('planos')) . '">conheça os planos</a>.</p>';
     } ?>
     <section class="gsc-panel">
         <h2>Sua conta</h2>

@@ -64,11 +64,95 @@ function gsc_action_form(string $action): void {
     wp_nonce_field($action);
 }
 
-function gsc_request_notice(array $notices): void {
+/** Aviso da página. Chaves em $alerts são erros (role="alert"); as demais são informativas (role="status"). */
+function gsc_request_notice(array $notices, array $alerts = []): void {
     $key = sanitize_key(gsc_input($_GET, 'aviso'));
     if (isset($notices[$key])) {
-        echo '<p class="gsc-notice" role="status">' . esc_html($notices[$key]) . '</p>';
+        $is_alert = in_array($key, $alerts, true);
+        echo '<p class="gsc-notice' . ($is_alert ? ' gsc-notice--error' : '') . '" role="' . ($is_alert ? 'alert' : 'status') . '" tabindex="-1" data-gsc-notice>' . esc_html($notices[$key]) . '</p>';
     }
+}
+
+/** Campo isca anti-robô: nome neutro, oculto por display:none (não é lido nem recebe foco). */
+function gsc_honeypot_field(): string {
+    return '<div class="gsc-honeypot" hidden><label>Deixe em branco <input name="gsc_hp" tabindex="-1" autocomplete="off"></label></div>';
+}
+
+function gsc_honeypot_tripped(array $source): bool {
+    return !empty($source['gsc_hp']) || !empty($source['fax']);
+}
+
+/** Guarda dados digitados (nunca senhas) por alguns minutos para repovoar o formulário após um erro. */
+function gsc_flash_store(array $data): string {
+    $token = wp_generate_password(16, false, false);
+    set_transient('gsc_flash_' . $token, $data, 10 * MINUTE_IN_SECONDS);
+    return $token;
+}
+
+function gsc_flash_old(): array {
+    $token = sanitize_key(gsc_input($_GET, 'r'));
+    $data = $token !== '' ? get_transient('gsc_flash_' . $token) : false;
+    return is_array($data) ? $data : [];
+}
+
+/** Separa o nome em first_name/last_name, usados pela coluna "Nome" da tela Usuários. */
+function gsc_name_fields(string $name): array {
+    $parts = preg_split('/\s+/u', trim($name), 2) ?: [];
+    return ['display_name' => $name, 'first_name' => $parts[0] ?? '', 'last_name' => $parts[1] ?? ''];
+}
+
+/** Preenche uma única vez o nome dos anunciantes criados antes de first_name/last_name serem gravados. */
+function gsc_backfill_advertiser_names(): void {
+    if (get_option('gsc_advertiser_names_filled') || !current_user_can('list_users')) {
+        return;
+    }
+    foreach (get_users(['role' => GSC_ADVERTISER, 'fields' => ['ID', 'display_name', 'user_login']]) as $user) {
+        $name = trim($user->display_name);
+        if ($name === '' || $name === $user->user_login || get_user_meta($user->ID, 'first_name', true) !== '') {
+            continue;
+        }
+        wp_update_user(['ID' => $user->ID] + gsc_name_fields($name));
+    }
+    update_option('gsc_advertiser_names_filled', time(), false);
+}
+
+add_action('admin_init', 'gsc_backfill_advertiser_names');
+
+/**
+ * Trava por nome que expira: se uma requisição morrer no meio, a trava não fica presa para sempre.
+ * Assume uma trava vencida (mais antiga que $ttl segundos) de forma atômica.
+ */
+function gsc_lock_acquire(string $name, int $ttl = 120): bool {
+    global $wpdb;
+    $now = time();
+    if (add_option($name, $now, '', false)) {
+        return true;
+    }
+    $taken = $wpdb->query($wpdb->prepare(
+        "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) < %d",
+        (string) $now, $name, $now - $ttl
+    ));
+    wp_cache_delete($name, 'options');
+    wp_cache_delete('notoptions', 'options');
+    wp_cache_delete('alloptions', 'options');
+    return (bool) $taken;
+}
+
+/** Executa a tarefa depois de enviar a resposta ao navegador (e-mails não atrasam nem derrubam o salvamento). */
+function gsc_after_response(callable $task): void {
+    add_action('shutdown', static function () use ($task): void {
+        ignore_user_abort(true);
+        if (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        } elseif (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        try {
+            $task();
+        } catch (Throwable $e) {
+            error_log('guia-sc: tarefa pós-resposta falhou: ' . $e->getMessage());
+        }
+    }, 0);
 }
 
 function gsc_create_advertiser(string $email, string $name, string $password, bool $welcome = true): int|WP_Error {
@@ -76,7 +160,7 @@ function gsc_create_advertiser(string $email, string $name, string $password, bo
         return new WP_Error('invalid', 'Dados inválidos.');
     }
     $key = 'gsc_signup_' . hash('sha256', strtolower($email));
-    if (!add_option($key, time(), '', false)) {
+    if (!gsc_lock_acquire($key, 60)) {
         return new WP_Error('try_again', 'Tente novamente.');
     }
     try {
@@ -85,13 +169,13 @@ function gsc_create_advertiser(string $email, string $name, string $password, bo
         }
         $id = wp_insert_user([
             'user_login' => 'gsc_' . wp_generate_password(20, false, false), 'user_email' => $email,
-            'user_pass' => $password, 'display_name' => $name, 'role' => GSC_ADVERTISER,
-        ]);
+            'user_pass' => $password, 'role' => GSC_ADVERTISER,
+        ] + gsc_name_fields($name));
         if (!is_wp_error($id)) {
             gsc_metric('cadastro_concluido');
             update_user_meta($id, '_gsc_conversion_pending', time());
             if ($welcome) {
-                gsc_welcome_advertiser($email);
+                gsc_after_response(static fn() => gsc_welcome_advertiser($email));
             }
         }
         return $id;
@@ -135,19 +219,36 @@ function gsc_open_session(int $id): void {
 function gsc_register_user(): never {
     check_admin_referer('gsc_register');
     $next = gsc_input($_POST, 'redirect_to');
-    $fallback = gsc_route('cadastro', ['redirect_to' => gsc_next_url($next), 'aviso' => 'cadastro']);
-    if (!gsc_limit_requests('signup', 6) || !empty($_POST['fax']) || empty($_POST['terms'])) {
-        gsc_redirect($fallback);
-    }
     $email = trim(gsc_input($_POST, 'email'));
     $name = trim(sanitize_text_field(gsc_input($_POST, 'name')));
     $password = gsc_input($_POST, 'password');
+    $fail = static fn(string $code) => gsc_redirect(gsc_route('cadastro', [
+        'redirect_to' => gsc_next_url($next), 'aviso' => $code, 'r' => gsc_flash_store(['name' => $name, 'email' => $email]),
+    ]));
+    if (gsc_honeypot_tripped($_POST)) {
+        $fail('cadastro');
+    }
+    if (!gsc_limit_requests('signup', 10)) {
+        $fail('tentativas');
+    }
+    if ($name === '') {
+        $fail('nome');
+    }
+    if (!is_email($email) || strlen($email) > 100) {
+        $fail('email');
+    }
+    if (strlen($password) < 8 || strlen($password) > 128) {
+        $fail('senha_curta');
+    }
     if ($password !== gsc_input($_POST, 'password_confirm')) {
-        gsc_redirect(add_query_arg('aviso', 'senhas', $fallback));
+        $fail('senhas');
+    }
+    if (empty($_POST['terms'])) {
+        $fail('termos');
     }
     $user = gsc_create_advertiser($email, $name, $password);
     if (is_wp_error($user)) {
-        gsc_redirect($fallback);
+        $fail($user->get_error_code() === 'email_exists' ? 'email_existe' : ($user->get_error_code() === 'try_again' ? 'aguarde' : 'cadastro'));
     }
     update_user_meta($user, '_gsc_terms_accepted', gmdate('c'));
     gsc_open_session($user);
@@ -157,21 +258,26 @@ function gsc_register_user(): never {
 function gsc_login_user(): never {
     check_admin_referer('gsc_login');
     $next = gsc_input($_POST, 'redirect_to');
-    $failure = gsc_route('entrar', ['redirect_to' => gsc_next_url($next), 'aviso' => 'login']);
     $email = trim(gsc_input($_POST, 'email'));
-    if (!gsc_limit_requests('login', 15) || strlen($email) > 100 || !is_email($email)) {
-        gsc_redirect($failure);
+    $failure = static fn(string $code = 'login') => gsc_route('entrar', [
+        'redirect_to' => gsc_next_url($next), 'aviso' => $code, 'r' => gsc_flash_store(['email' => $email]),
+    ]);
+    if (!gsc_limit_requests('login', 15)) {
+        gsc_redirect($failure('tentativas'));
+    }
+    if (strlen($email) > 100 || !is_email($email)) {
+        gsc_redirect($failure('email'));
     }
     $account = get_user_by('email', $email);
     if (!$account) {
-        gsc_redirect($failure);
+        gsc_redirect($failure());
     }
     $user = wp_signon([
         'user_login' => $account->user_login,
         'user_password' => gsc_input($_POST, 'password'), 'remember' => !empty($_POST['remember']),
     ], is_ssl());
     if (is_wp_error($user)) {
-        gsc_redirect($failure);
+        gsc_redirect($failure());
     }
     wp_set_current_user($user->ID);
     gsc_redirect(gsc_next_url($next));
@@ -179,7 +285,7 @@ function gsc_login_user(): never {
 
 function gsc_recover_user(): never {
     check_admin_referer('gsc_recover');
-    if (gsc_limit_requests('recover', 5) && empty($_POST['fax'])) {
+    if (gsc_limit_requests('recover', 5) && !gsc_honeypot_tripped($_POST)) {
         $email = sanitize_email(gsc_input($_POST, 'email'));
         if (gsc_gmail_selected() && is_email($email)) {
             $send = static function ($pre, array $mail) use ($email) {
@@ -457,7 +563,7 @@ function gsc_google_account(array $person, int $link, bool $register): int|WP_Er
     } finally {
         $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
     }
-    gsc_welcome_advertiser($email);
+    gsc_after_response(static fn() => gsc_welcome_advertiser($email));
     return $owner;
 }
 
@@ -470,16 +576,30 @@ function gsc_account_form(string $mode): string {
     $new = $mode === 'register';
     $recover = $mode === 'recover';
     $reset = $recover ? gsc_reset_request($_GET) : [];
+    $old = gsc_flash_old();
+    $old_name = is_string($old['name'] ?? null) ? $old['name'] : '';
+    $old_email = is_string($old['email'] ?? null) ? $old['email'] : '';
     ob_start();
+    if (sanitize_key(gsc_input($_GET, 'aviso')) === 'email_existe') {
+        echo '<p class="gsc-notice gsc-notice--error" role="alert" tabindex="-1" data-gsc-notice>Já existe uma conta com este e-mail. '
+            . '<a href="' . esc_url(gsc_route('entrar', ['redirect_to' => $next])) . '">Entrar</a> ou '
+            . '<a href="' . esc_url(gsc_route('recuperar-senha')) . '">recuperar a senha</a>.</p>';
+    }
     gsc_request_notice([
-        'login' => 'Não foi possível entrar. Confira seu e-mail e senha, ou solicite a recuperação.',
-        'cadastro' => 'Não foi possível criar a conta. Confira os dados ou entre se já tiver um cadastro.',
-        'senhas' => 'As senhas precisam ser iguais.',
+        'login' => 'E-mail ou senha incorretos. Confira os dados e tente de novo, ou use “Esqueci minha senha”.',
+        'cadastro' => 'Não foi possível criar a conta agora. Confira os dados e tente novamente em instantes.',
+        'nome' => 'Informe seu nome.',
+        'email' => 'Informe um e-mail válido, como nome@exemplo.com.',
+        'senha_curta' => 'A senha precisa ter de 8 a 128 caracteres.',
+        'senhas' => 'As duas senhas precisam ser iguais.',
+        'termos' => 'Para criar a conta, marque que leu os Termos de uso e a Política de privacidade.',
+        'tentativas' => 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.',
+        'aguarde' => 'Sua solicitação ainda está sendo processada. Aguarde um instante e tente de novo.',
         'recuperacao' => 'Se houver uma conta para este e-mail, enviaremos o link de recuperação.',
         'chave' => 'O link de recuperação expirou ou já foi usado. Solicite um novo.',
         'redefinida' => 'Senha atualizada. Entre com a nova senha.',
         'google' => 'Não foi possível entrar com o Google. Se já tem conta, entre por e-mail e vincule o Google pelo painel.',
-    ]);
+    ], ['login', 'cadastro', 'nome', 'email', 'senha_curta', 'senhas', 'termos', 'tentativas', 'aguarde', 'chave', 'google']);
     if ($reset) {
         ?>
         <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url('reset')); ?>" method="post">
@@ -494,18 +614,22 @@ function gsc_account_form(string $mode): string {
         return ob_get_clean();
     }
     if ($recover && isset($_GET['chave'])) {
-        echo '<p class="gsc-notice">O link de recuperação expirou ou já foi usado. Solicite um novo.</p>';
+        echo '<p class="gsc-notice gsc-notice--error" role="alert">O link de recuperação expirou ou já foi usado. Solicite um novo.</p>';
     }
-    ?>
+    if (!$recover) :
+        ?>
+    <p class="gsc-switch"><?php if ($new) : ?>Já tem conta? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Entrar</a><?php else : ?>Primeira vez aqui? <a class="gsc-button gsc-button--outline" href="<?php echo esc_url(gsc_route('cadastro', ['redirect_to' => $next])); ?>">Criar conta grátis</a><?php endif; ?></p>
+    <?php endif; ?>
     <form class="gsc-form" action="<?php echo esc_url(gsc_form_action_url($mode)); ?>" method="post">
         <?php wp_nonce_field('gsc_' . $mode); ?>
         <input type="hidden" name="redirect_to" value="<?php echo esc_attr($next); ?>">
-        <div class="gsc-honeypot" aria-hidden="true"><label>Fax <input name="fax" tabindex="-1" autocomplete="off"></label></div>
-        <?php if ($new) : ?><label>Seu nome <input name="name" required autocomplete="name" maxlength="100"></label><?php endif; ?>
-        <label>E-mail <input type="email" name="email" required autocomplete="email" maxlength="100"></label>
+        <?php echo gsc_honeypot_field(); ?>
+        <?php if ($new) : ?><label>Seu nome <input name="name" required autocomplete="name" maxlength="100" value="<?php echo esc_attr($old_name); ?>"></label><?php endif; ?>
+        <label>E-mail <input type="email" name="email" required autocomplete="email" maxlength="100" inputmode="email" autocapitalize="none" spellcheck="false" value="<?php echo esc_attr($old_email); ?>"></label>
         <?php if (!$recover) : ?>
-            <label>Senha <input type="password" name="password" required autocomplete="<?php echo $new ? 'new-password' : 'current-password'; ?>" <?php echo $new ? 'minlength="8" maxlength="128"' : ''; ?>></label>
+            <label>Senha <input type="password" name="password" required autocomplete="<?php echo $new ? 'new-password' : 'current-password'; ?>" <?php echo $new ? 'minlength="8" maxlength="128" aria-describedby="gsc-pw-hint"' : ''; ?>></label>
             <?php if ($new) : ?>
+                <p class="gsc-help" id="gsc-pw-hint">Use pelo menos 8 caracteres.</p>
                 <label>Repita a senha <input type="password" name="password_confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
                 <label class="gsc-check"><input type="checkbox" name="terms" required> <span>Li os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos de uso</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</span></label>
             <?php else : ?>
@@ -516,11 +640,11 @@ function gsc_account_form(string $mode): string {
     </form>
     <div class="gsc-actions">
         <?php if (!$recover && gsc_google_configured()) : ?>
-            <p class="gsc-help"><?php if (!$new) : ?>No primeiro acesso, o Guia cria seu cadastro. <?php endif; ?>Ao criar uma conta com Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p>
+            <p class="gsc-help">Ao continuar com o Google, você aceita os <a href="<?php echo esc_url(gsc_route('termos')); ?>">Termos</a> e a <a href="<?php echo esc_url(gsc_route('privacidade')); ?>">Política de privacidade</a>.</p>
             <a class="gsc-google-signin" href="<?php echo esc_url(gsc_google_url($next, register: true)); ?>"><span class="gsc-google-signin__mark" aria-hidden="true"></span><?php echo $new ? 'Criar conta com Google' : 'Continuar com Google'; ?></a>
         <?php endif; ?>
         <?php if (!$new && !$recover) : ?><a href="<?php echo esc_url(gsc_route('recuperar-senha')); ?>">Esqueci minha senha</a><?php endif; ?>
-        <a href="<?php echo esc_url(gsc_route($new || $recover ? 'entrar' : 'cadastro', ['redirect_to' => $next])); ?>"><?php echo $new || $recover ? 'Voltar ao login' : 'Criar uma conta'; ?></a>
+        <?php if ($recover) : ?><a href="<?php echo esc_url(gsc_route('entrar', ['redirect_to' => $next])); ?>">Voltar ao login</a><?php endif; ?>
     </div>
     <?php
     return ob_get_clean();
@@ -534,7 +658,7 @@ function gsc_update_account_user(): never {
     check_admin_referer('gsc_update_account');
     $name = sanitize_text_field(gsc_input($_POST, 'name'));
     if ($name !== '') {
-        wp_update_user(['ID' => get_current_user_id(), 'display_name' => $name]);
+        wp_update_user(['ID' => get_current_user_id()] + gsc_name_fields($name));
     }
     gsc_redirect(gsc_route('painel', ['aviso' => 'conta']));
 }

@@ -178,7 +178,7 @@ function gsc_subscribe(): never {
     global $wpdb;
     check_admin_referer('gsc_subscribe');
     $email = strtolower(sanitize_email(gsc_input($_POST, 'email')));
-    if (!gsc_limit_requests('subscribe', 4) || !isset($_POST['consent']) || !empty($_POST['fax']) || !is_email($email) || strlen($email) > 190) {
+    if (!gsc_limit_requests('subscribe', 4) || !isset($_POST['consent']) || gsc_honeypot_tripped($_POST) || !is_email($email) || strlen($email) > 190) {
         gsc_redirect(gsc_route('contato', ['aviso' => 'newsletter']));
     }
     $table = gsc_mail_table('contacts');
@@ -261,7 +261,7 @@ add_shortcode('gsc_contact', static function (): string {
         <section class="gsc-panel"><h2>Receba novidades do Guia</h2>
         <form class="gsc-form" method="post" action="<?php echo esc_url(gsc_form_action_url('subscribe')); ?>">
             <?php wp_nonce_field('gsc_subscribe'); ?>
-            <div class="gsc-honeypot" aria-hidden="true"><label>Fax <input name="fax" tabindex="-1" autocomplete="off"></label></div>
+            <?php echo gsc_honeypot_field(); ?>
             <label>E-mail <input type="email" name="email" required autocomplete="email" maxlength="190"></label>
             <label class="gsc-check"><input type="checkbox" name="consent" required> Quero receber novidades do Guia de São Carlos por e-mail.</label>
             <button class="gsc-button">Solicitar inscrição</button>

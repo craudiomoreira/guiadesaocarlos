@@ -287,7 +287,7 @@ function gsc_business_card(int $id): void {
     $districts = get_the_terms($id, GSC_DISTRICT);
     ?>
     <article class="gsc-card gsc-listing">
-        <a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($id)); ?>" aria-label="<?php echo esc_attr(get_the_title($id)); ?>">
+        <a class="gsc-card__cover" href="<?php echo esc_url(get_permalink($id)); ?>" tabindex="-1" aria-hidden="true">
             <?php if (has_post_thumbnail($id)) { echo get_the_post_thumbnail($id, 'medium_large', ['loading' => 'lazy']); } else { ?><span aria-hidden="true">⌖</span><?php } ?>
         </a>
         <div class="gsc-card__body">
