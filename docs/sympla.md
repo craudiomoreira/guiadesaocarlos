@@ -1,0 +1,20 @@
+# Importação editorial da Sympla
+
+Agenda do Guia → Importador de eventos → Importar link da Sympla.
+
+1. Use o atalho de busca para encontrar eventos de São Carlos na Sympla.
+2. Abra o evento, confira data e local e copie o link oficial.
+3. Cole o link e toque em Importar para revisão.
+4. Confira a ficha na fila de moderação, complete a classificação e aprove quando estiver correta.
+
+O adaptador aceita eventos presenciais públicos em São Carlos/SP. Recusa eventos privados, não publicados, cancelados, encerrados e com datas/local/organizador ausentes. Links de outros domínios, páginas de busca e redirecionamentos não são aceitos. Não requer chave da Sympla.
+
+A consulta lê somente os metadados públicos presentes no HTML, sem endpoints internos, execução de scripts, cópia de descrição promocional nem download de imagens. O ID da Sympla identifica duplicatas mesmo que o slug ou os parâmetros mudem; também confere links de eventos cadastrados por outras fontes ou manualmente. Reimportar não altera uma ficha existente, nem a republica se estiver na lixeira.
+
+Não é um catálogo automático da cidade. Se a Sympla bloquear a consulta ou mudar o formato, o painel informa a falha e orienta o cadastro manual com link oficial. A consulta usa o mesmo controle de robots.txt do importador existente. Eventos importados nunca são publicados automaticamente, mesmo se outras fontes RSS estiverem marcadas como confiáveis.
+
+## Verificação
+
+PHP 8.3.37 portátil oficial, lint nos três arquivos do plugin e testes isolados em tests/sympla.php. Casos: URLs externas/HTTP/credenciais/porta/caminho inválido, query/fragmento, link legado, outra cidade/UF, privado, invisível, online, cancelado, datas impossíveis/invertidas/encerradas, dados ausentes, visitante, persistência em pending, deduplicação por ID/manual, trava concorrente, robots, redirect e falha de gravação. Leitura compatível com uma página pública real de São Carlos consultada em 04/12/2026.
+
+Testes isolados não escrevem no WordPress. A página real permanece fora do Git; para conferir novamente, passe o arquivo HTML público em GSC_SYMPLA_HTML ao teste. Descrições e imagens da fonte não são adicionadas à release.

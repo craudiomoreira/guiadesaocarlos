@@ -37,3 +37,7 @@ Arquivos desktop.ini copiados para .git/refs bloquearam fetch. Foram preservados
 1. Confirmar main no GitHub e estado local antes de editar.
 2. Retomar a próxima tarefa solicitada pelo usuário; esta entrega de menu/pendências já está publicada.
 3. Na próxima oportunidade, testar o gesto em aparelho físico. Atualizar este registro a cada entrega.
+
+## Entrega seguinte — Sympla (04/12/2026)
+
+Implementada importação de um link público da Sympla em Agenda do Guia → Importador de eventos. Cria somente pendentes, valida São Carlos/SP e dados públicos, e deduplica por ID/link. Plugin de Agenda 1.0.1. Lint PHP e testes isolados passaram; página pública real também foi extraída corretamente. Ver docs/sympla.md e tests/sympla.php. Publicação desta entrega em preparação; confirmar o recibo privado e o Git antes de assumir que está disponível em produção.

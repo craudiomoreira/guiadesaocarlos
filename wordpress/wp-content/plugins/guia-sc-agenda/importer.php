@@ -582,6 +582,7 @@ function gsc_imp_page(): void {
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <?php gsc_action_form('gsc_import_run'); ?><button class="button button-primary">Importar agora</button>
     </form>
+    <?php gsc_sympla_import_form(); ?>
     <h2>Fontes</h2>
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <?php gsc_action_form('gsc_import_save'); ?>

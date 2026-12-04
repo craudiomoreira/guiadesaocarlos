@@ -127,22 +127,27 @@
   },
   "plugins/guia-sc-agenda": {
     "package": "plugins-guia-sc-agenda.zip",
-    "sha256": "3a9bd829e4ce3698d6b342b4c1f25d0110f651af494731ac0baf525d7624e95f",
+    "sha256": "4c079defb2970c9d8a807599c52b4c3c172c7b62aad79950de92601246f089d5",
     "files": [
       {
         "path": "plugins/guia-sc-agenda/guia-sc-agenda.php",
-        "sha256": "a05d325635fe8e9f371262479f77e9a73addc2cb02fbddd68df6bcb54f647af3",
-        "size": 15658
+        "sha256": "2c27238e757bb9ad6785bfedcd355e3159c18378c5084ce21e97fb1823345782",
+        "size": 15990
       },
       {
         "path": "plugins/guia-sc-agenda/importer.php",
-        "sha256": "c781c7cfcaaa804e8708eb60cd96fd2dfe403749047b6f0b5a8892bee52f7081",
-        "size": 35000
+        "sha256": "4719392c7d09aa978aed2a00ac7a8fc0c7b71e6f1a682c8be0f50ef8e0670c2e",
+        "size": 35734
       },
       {
         "path": "plugins/guia-sc-agenda/sources.php",
         "sha256": "4a3a589c5d86d9e497d0e8e327127db12494fab1d9b2cdfa41a2d59c4654f177",
         "size": 7504
+      },
+      {
+        "path": "plugins/guia-sc-agenda/sympla.php",
+        "sha256": "23a63073310799fd308cd24c76bffca1c372da5c52e33e3ce49561decf7e53a8",
+        "size": 9742
       }
     ]
   },
