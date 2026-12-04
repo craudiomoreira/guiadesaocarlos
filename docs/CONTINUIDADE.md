@@ -47,3 +47,7 @@ Implementada importação de um link público da Sympla em Agenda do Guia → Im
 A pedido do usuário, criada automação ativa no Codex deste computador: Eventos de São Carlos, ID eventos-de-s-o-carlos, diária às 9h (America/Sao_Paulo), vinculada a esta conversa. Pesquisa eventos presenciais futuros de São Carlos/SP nos próximos 60 dias em páginas oficiais da Sympla, Prefeitura e ICMC, compara resultados anteriores e produz levantamento incremental. Não grava Git nem eventos do WordPress; não publica. O evento 3645503 já importado é excluído das novas descobertas. A primeira execução fará levantamento dos demais eventos; só um foi importado nesta entrega para validar o fluxo. Não criar automação duplicada ao trocar de PC sem conferir a existente em Agendadas.
 
 O plugin WordPress mantém as fontes RSS a cada 12 horas pelo WP-Cron; Sympla é importação editorial por link. A busca/aviso diário é uma automação separada do Codex deste computador, e não uma busca global automática dentro do plugin.
+
+## Correção de observação pública (04/12/2026)
+
+O usuário aprovou o evento Sympla e apontou o aviso editorial exposto ao público. Corrigida a importação para não preencher a observação pública com instruções de moderação. O leitor de dados da agenda também suprime exatamente a frase legada em eventos já cadastrados, preservando outras observações. Agenda 1.0.2. Testes cobrem nota vazia em novas importações, supressão do texto legado e preservação de nota pública útil. Publicação da correção em preparação.

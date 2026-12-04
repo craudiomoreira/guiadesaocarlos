@@ -2,6 +2,12 @@
 /** Importação editorial de um link público Sympla; nunca publica automaticamente. */
 defined('ABSPATH') || exit;
 
+/** Remove apenas o aviso editorial legado; preserva observações destinadas ao visitante. */
+function gsc_sympla_public_note(string $note): string {
+    return trim($note) === 'Importado da Sympla; confira as informações antes de aprovar.' ? '' : $note;
+}
+
+
 /** @return array{url:string,id:string}|WP_Error */
 function gsc_sympla_url(string $input): array|WP_Error {
     $p = wp_parse_url(trim($input));
@@ -59,7 +65,7 @@ function gsc_sympla_parse(string $html, array $source): array|WP_Error {
     $place = sanitize_text_field((string) ($address['name'] ?? ''));
     $organizer = sanitize_text_field((string) ($e['eventsHost']['name'] ?? ''));
     $event = ['start' => $start, 'end' => $end, 'place' => mb_substr($place, 0, 180), 'organizer' => mb_substr($organizer, 0, 160),
-        'source' => $source['url'], 'link' => $source['url'], 'state' => 'scheduled', 'weekend' => false, 'note' => 'Importado da Sympla; confira as informações antes de aprovar.'];
+        'source' => $source['url'], 'link' => $source['url'], 'state' => 'scheduled', 'weekend' => false, 'note' => ''];
     if (!$title || !gsc_event_ready($event)) {
         return new WP_Error('sympla_missing', 'Faltam título, local ou organizador na fonte. Cadastre manualmente após conferir.');
     }

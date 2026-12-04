@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos – Agenda
  * Description: Agenda editorial local, curadoria de fim de semana e rascunhos de divulgação.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Requires Plugins: guia-sc
@@ -67,10 +67,12 @@ function gsc_event_parse_date(string $value): int {
 }
 
 function gsc_event_fields(int $id): array {
-    return wp_parse_args((array) get_post_meta($id, '_gsc_event', true), [
+    $event = wp_parse_args((array) get_post_meta($id, '_gsc_event', true), [
         'start' => 0, 'end' => 0, 'place' => '', 'organizer' => '', 'source' => '', 'link' => '',
         'state' => 'scheduled', 'weekend' => false, 'note' => '',
     ]);
+    $event['note'] = gsc_sympla_public_note((string) $event['note']);
+    return $event;
 }
 
 add_action('add_meta_boxes_' . GSC_EVENT, static function (): void {

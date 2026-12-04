@@ -40,6 +40,9 @@ check(!is_wp_error($source)&&$source['url']==='https://www.sympla.com.br/evento/
 foreach(['http://www.sympla.com.br/evento/a/1','https://sympla.com.br.evil.test/evento/a/1','https://www.sympla.com.br@127.0.0.1/evento/a/1','https://www.sympla.com.br:444/evento/a/1','https://www.sympla.com.br/eventos?s=sao','https://www.sympla.com.br/evento/a/%31'] as $bad)check(code(gsc_sympla_url($bad),'sympla_url'),'recusa URL '.$bad);
 check(!is_wp_error(gsc_sympla_url('https://sympla.com.br/teste__3645503')),'aceita link legado');
 check(!is_wp_error(gsc_sympla_parse(page($base),$source)),'extrai evento válido');
+check(gsc_sympla_public_note('Importado da Sympla; confira as informações antes de aprovar.') === '', 'oculta aviso editorial legado');
+check(gsc_sympla_public_note('Entrada gratuita; leve um documento.') === 'Entrada gratuita; leve um documento.', 'preserva observação pública útil');
+check(gsc_sympla_parse(page($base),$source)['event']['note'] === '', 'instrução editorial não vira observação pública');
 foreach([['eventsAddress',['city'=>'São Carlos','state'=>'SC','name'=>'Local'],'sympla_city'],['eventsAddress',['city'=>'Araraquara','state'=>'SP','name'=>'Local'],'sympla_city'],['privateEvent',true,'sympla_private'],['published',false,'sympla_private'],['visible',false,'sympla_private'],['eventType','ONLINE','sympla_private'],['cancelled',true,'sympla_canceled'],['startDate','2027-02-30 19:00:00','sympla_date'],['endDate','2000-01-01 19:00:00','sympla_date'],['id',99,'sympla_format'],['name','','sympla_missing']] as [$key,$value,$expected]){$e=$base;$e[$key]=$value;check(code(gsc_sympla_parse(page($e),$source),$expected),'recusa '.$key);}
 check(code(gsc_sympla_parse('<script>alert(1)</script>',$source),'sympla_format'),'recusa estrutura ausente');
 $e=$base;$e['startDate']='2000-01-01 19:00:00';$e['endDate']='2000-01-01 23:00:00';check(code(gsc_sympla_parse(page($e),$source),'sympla_date'),'recusa evento encerrado');
