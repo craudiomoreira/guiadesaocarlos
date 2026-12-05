@@ -1,6 +1,6 @@
 # Continuidade do Guia de São Carlos
 
-Atualizado em 04/12/2026. Leia junto com AGENTS.md e confirme o estado atual no Git antes de agir.
+Atualizado em 05/12/2026. Leia junto com AGENTS.md e confirme o estado atual no Git antes de agir.
 
 ## Última entrega
 
@@ -63,3 +63,7 @@ Usuário pediu opção Publicar/checkbox na tabela da agenda. Adicionada ação 
 ## Capa padrão de eventos (04/12/2026)
 
 Criada arte original GUIA DE SÃO CARLOS / EVENTOS em WebP, violeta/lavanda, para eventos sem imagem. Helper compartilhado cobre cartões e página individual, preservando capas próprias e status. Agenda 1.0.5 e tema 1.0.14. Publicada na revisão de código 3ceea95c52e5344df301a8ec34403f4dc21772b6. Quatro arquivos conferidos por hash, três backups DPAPI validados, tema ativo 1.0.14 e páginas públicas HTTP 200. Tiny Mess ID110 já estava publicado pelo usuário, sem imagem destacada: cartões e página individual passaram a usar a arte padrão. Black Parade ID88 manteve a capa113. Conferência como visitante confirmou ambos; nenhum status ou registro alterado. Recibo privado .local/deploy-event-cover-20261204.json. Código enviado à main do GitHub. Ver docs/capa-padrao-eventos.md.
+
+## Aprovação dos eventos da Sympla (05/12/2026)
+
+O usuário aprovou todos os eventos importados da Sympla e confirmou que eles já aparecem na agenda pública do Guia. A conferência no painel do WordPress mostrou que nenhum evento da Sympla segue pendente de revisão.
