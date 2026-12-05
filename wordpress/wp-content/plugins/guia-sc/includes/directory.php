@@ -305,7 +305,7 @@ function gsc_card_hours_contact(int $id): void {
     $week = gsc_weekly_hours($id);
     $profile = gsc_profile($id);
     $hours = $week ? ($week[$today] ?? '') : trim((string) $profile['hours']);
-    $hours_label = $week ? 'Hoje: ' . ($hours !== '' ? $hours : 'fechado') : ($hours !== '' ? 'Horário: ' . $hours : '');
+    $hours_label = $week ? 'Hoje: ' . ($hours !== '' ? $hours : 'horário não informado') : ($hours !== '' ? 'Horário: ' . $hours : '');
     $links = gsc_contact_links(array_filter(
         array_intersect_key($profile, array_flip($profile['public_contacts'])),
         static fn ($value): bool => is_string($value) && $value !== ''

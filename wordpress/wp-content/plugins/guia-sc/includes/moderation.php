@@ -82,15 +82,7 @@ function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
         <?php endif; ?>
         <fieldset class="gsc-fields">
             <legend>Horários por dia</legend>
-            <p class="gsc-help">Informe os turnos em cada dia ou escreva “Fechado”. Dias em branco ficam fora da lista.</p>
-            <div class="gsc-form-grid">
-                <?php foreach (gsc_weekdays() as $day => $label) : ?>
-                    <label><?php echo esc_html($label); ?>
-                        <input name="gsc_weekly_hours[<?php echo esc_attr($day); ?>]" maxlength="120"
-                            value="<?php echo esc_attr($week[$day] ?? ''); ?>" placeholder="Ex.: 9h às 18h">
-                    </label>
-                <?php endforeach; ?>
-            </div>
+            <?php gsc_hours_form($week); ?>
             <label>Horário em texto livre (opcional) <input name="hours" maxlength="160" value="<?php echo esc_attr($profile['hours']); ?>"></label>
             <p class="gsc-help">O texto livre aparece no perfil quando a lista por dia está em branco.</p>
         </fieldset>

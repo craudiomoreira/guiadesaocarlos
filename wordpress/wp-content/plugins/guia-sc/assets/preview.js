@@ -157,7 +157,10 @@
                 var dt = document.createElement('dt');
                 var dd = document.createElement('dd');
                 dt.textContent = days[day];
-                dd.textContent = v;
+                v.split(/\s+·\s+/).forEach(function (turn, index) {
+                    if (index) dd.appendChild(document.createElement('br'));
+                    dd.appendChild(document.createTextNode(turn));
+                });
                 row.appendChild(dt);
                 row.appendChild(dd);
                 hoursList.appendChild(row);

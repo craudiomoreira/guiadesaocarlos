@@ -60,7 +60,7 @@
                         <dl>
                             <?php foreach (gsc_weekdays() as $day => $label) : ?>
                                 <?php if (isset($week[$day])) : ?>
-                                    <div><dt><?php echo esc_html($label); ?></dt><dd><?php echo esc_html($week[$day]); ?></dd></div>
+                                    <div><dt><?php echo esc_html($label); ?></dt><dd><?php echo implode('<br>', array_map('esc_html', gsc_hours_lines($week[$day]))); ?></dd></div>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </dl>
