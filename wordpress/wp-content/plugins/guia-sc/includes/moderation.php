@@ -30,6 +30,7 @@ function gsc_profile_with_old(int $id): array {
         return $profile;
     }
     $typed = gsc_sanitize_profile($old, $profile);
+    $typed['services'] = gsc_services_from_form($old);
     foreach (['phone', 'whatsapp', 'website', 'instagram', 'public_contacts', 'services', 'hours', 'cnpj', 'area', 'address_public', 'map_public'] as $key) {
         $profile[$key] = $typed[$key];
     }
@@ -45,6 +46,8 @@ function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
     $profile = gsc_profile_with_old($id);
     $old = gsc_form_old($id);
     $week = $old ? gsc_clean_weekly_hours(wp_unslash($old['gsc_weekly_hours'] ?? [])) : gsc_weekly_hours($id);
+    $categories = $admin ? get_the_terms($id, GSC_CATEGORY) : [];
+    $service_category = is_array($categories) ? (reset($categories)->slug ?? '') : '';
     ?>
     <fieldset class="gsc-fields">
         <legend>Contatos</legend>
@@ -59,7 +62,24 @@ function gsc_profile_form_fields(int $id = 0, bool $admin = false): void {
     </fieldset>
     <fieldset class="gsc-fields">
         <legend>Detalhes do perfil</legend>
-        <label>Serviços <textarea name="services" maxlength="1800" rows="3"><?php echo esc_textarea($profile['services']); ?></textarea></label>
+        <?php if ($admin) : ?>
+            <input type="hidden" name="service_category" value="<?php echo esc_attr($service_category); ?>">
+        <?php endif; ?>
+        <div data-gsc-services="<?php echo esc_attr(gsc_services_data()); ?>" data-category="<?php echo esc_attr($service_category); ?>" hidden>
+            <fieldset class="gsc-fields">
+                <legend>Serviços oferecidos</legend>
+                <p class="gsc-help">Marque todos os serviços que você oferece.</p>
+                <div class="gsc-form-grid" data-service-choices></div>
+            </fieldset>
+        </div>
+        <label>Outros serviços
+            <textarea name="services" maxlength="1800" rows="3"><?php echo esc_textarea($profile['services']); ?></textarea>
+        </label>
+        <?php if ($admin) : ?>
+            <p class="description">Para substituir um serviço digitado, remova o texto e marque a opção equivalente. Se mudar a categoria, salve o perfil para carregar a nova lista.</p>
+        <?php else : ?>
+            <p class="gsc-help">Seu serviço não está na lista? Escreva o nome aqui, um por linha.</p>
+        <?php endif; ?>
         <fieldset class="gsc-fields">
             <legend>Horários por dia</legend>
             <p class="gsc-help">Informe os turnos em cada dia ou escreva “Fechado”. Dias em branco ficam fora da lista.</p>
@@ -191,6 +211,7 @@ function gsc_submit_profile(int $user, int $id): string {
         return $location->get_error_code();
     }
     $data = array_replace(gsc_sanitize_profile($_POST, $previous), $location);
+    $data['services'] = gsc_services_from_form($_POST);
     if ($data['cnpj'] !== '' && !preg_match('/^[0-9A-Z]{12}[0-9]{2}$/D', $data['cnpj'])) {
         return 'cnpj';
     }
@@ -403,7 +424,7 @@ function gsc_listing_form(int $id = 0): void {
             <label>Categoria * <select name="category" required>
                 <option value="">Selecione</option>
                 <?php foreach (gsc_terms(GSC_CATEGORY) as $term) : ?>
-                    <option value="<?php echo esc_attr($term->term_id); ?>" <?php selected((int) $term->term_id, (int) $category_value); ?>><?php echo esc_html($term->name); ?></option>
+                    <option value="<?php echo esc_attr($term->term_id); ?>" data-slug="<?php echo esc_attr($term->slug); ?>" <?php selected((int) $term->term_id, (int) $category_value); ?>><?php echo esc_html($term->name); ?></option>
                 <?php endforeach; ?>
             </select></label>
             <?php gsc_location_form($id); ?>
@@ -552,6 +573,7 @@ add_action('save_post_' . GSC_BUSINESS, static function (int $id): void {
         return;
     }
     $next = array_replace(gsc_sanitize_profile($_POST, $previous), $location);
+    $next['services'] = gsc_services_from_form($_POST, sanitize_title(gsc_input($_POST, 'service_category')));
     $old_point = gsc_point(get_post_meta($id, '_gsc_point', true));
     $point = gsc_point(['lat' => gsc_input($_POST, 'gsc_lat'), 'lng' => gsc_input($_POST, 'gsc_lng')]);
     gsc_save_profile($id, $next, $previous);

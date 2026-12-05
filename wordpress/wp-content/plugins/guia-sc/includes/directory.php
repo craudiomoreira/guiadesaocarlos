@@ -115,6 +115,8 @@ function gsc_location_filters(array $source): array {
         'category' => sanitize_title(gsc_input($source, 'categoria')),
         'district' => sanitize_title(gsc_input($source, 'bairro')),
     ];
+    $service = sanitize_title(gsc_input($source, 'servico'));
+    $filters['service'] = isset(gsc_service_options($filters['category'])[$service]) ? $service : '';
     return $filters;
 }
 
@@ -129,8 +131,10 @@ function gsc_filter_tax_query(array $filters): array {
 }
 
 function gsc_search_posts(array $filters, int $page = 1): WP_Query {
+    $label = gsc_service_options($filters['category'])[$filters['service'] ?? ''] ?? '';
     return new WP_Query([
         'post_type' => GSC_BUSINESS, 'post_status' => 'publish', 'posts_per_page' => 12, 'has_password' => false,
+        'meta_query' => $label === '' ? [] : [['key' => '_gsc_search_services', 'value' => $label, 'compare' => 'LIKE']],
         'paged' => $page, 's' => $filters['text'], 'tax_query' => gsc_filter_tax_query($filters),
         'gsc_category_search' => true, 'gsc_search_plan_priority' => true,
     ]);
@@ -157,7 +161,7 @@ add_filter('posts_search', static function (string $search, WP_Query $query): st
 }, 10, 2);
 
 function gsc_search_form(array $filters = [], string $class = ''): void {
-    $filters = wp_parse_args($filters, ['text' => '', 'category' => '', 'district' => '']);
+    $filters = wp_parse_args($filters, ['text' => '', 'category' => '', 'district' => '', 'service' => '']);
     $dir = get_page_by_path('explorar');
     $plain = !get_option('permalink_structure') && $dir;
     ?>
@@ -173,6 +177,18 @@ function gsc_search_form(array $filters = [], string $class = ''): void {
             </select></label>
         <?php endforeach; ?>
         <button class="gsc-button" type="submit">Buscar</button>
+        <?php $services = gsc_service_options($filters['category']); ?>
+        <div data-gsc-services="<?php echo esc_attr(gsc_services_data()); ?>" style="grid-column: 1 / -1" <?php if (!$services) echo 'hidden'; ?>>
+        <label>
+            <span>Serviço</span>
+            <select name="servico">
+                <option value="">Todos os serviços</option>
+                <?php foreach ($services as $slug => $label) : ?>
+                    <option value="<?php echo esc_attr($slug); ?>" <?php selected($slug, $filters['service']); ?>><?php echo esc_html($label); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        </div>
     </form>
     <?php
 }
@@ -343,7 +359,7 @@ add_shortcode('gsc_directory', static function (): string {
         ?></div><?php
         $links = paginate_links([
             'base' => str_replace('999999999', '%#%', esc_url_raw(gsc_route('explorar', [
-                'busca' => $filters['text'], 'categoria' => $filters['category'], 'bairro' => $filters['district'], 'pagina' => 999999999,
+                'busca' => $filters['text'], 'categoria' => $filters['category'], 'bairro' => $filters['district'], 'servico' => $filters['service'], 'pagina' => 999999999,
             ]))),
             'format' => '', 'current' => $page, 'total' => $results->max_num_pages, 'type' => 'list',
         ]);

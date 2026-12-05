@@ -67,3 +67,11 @@ Criada arte original GUIA DE SÃO CARLOS / EVENTOS em WebP, violeta/lavanda, par
 ## Aprovação dos eventos da Sympla (05/12/2026)
 
 O usuário aprovou todos os eventos importados da Sympla e confirmou que eles já aparecem na agenda pública do Guia. A conferência no painel do WordPress mostrou que nenhum evento da Sympla segue pendente de revisão.
+
+## Serviços por categoria (05/12/2026)
+
+Implementação local no plugin Guia de São Carlos 1.1.14. Cadastro e edição aceitam múltiplas opções do catálogo inicial das dez categorias e texto livre em Outros serviços. O filtro Serviço aparece após selecionar uma categoria com opções e mantém a seleção na paginação. O texto livre continua pesquisável após a publicação do perfil.
+
+Na revisão, remova o texto livre quando houver uma opção equivalente e marque a opção correspondente. Use Negócios → Serviços por categoria para incluir manualmente uma nova opção. A aprovação do perfil não altera o catálogo.
+
+Sintaxe PHP e JavaScript, testes isolados e fluxo completo no WordPress local 7.1.5 passaram. No cadastro fictício Automotivo, dois serviços marcados e dois digitados foram salvos para revisão. Na moderação, Pintura de lataria foi substituído por Funilaria e pintura antes da aprovação. Reparo de radiador clássico ficou pesquisável por texto após a aprovação e só entrou no filtro e no formulário quando criado manualmente em Negócios → Serviços por categoria. O filtro encontrou o perfil, a opção não apareceu em Tecnologia e o painel recusou nome duplicado. Formulário e busca conferidos a 390 px sem transbordamento. Publicação de produção autorizada e em preparação. A confirmação do deploy será registrada separadamente.

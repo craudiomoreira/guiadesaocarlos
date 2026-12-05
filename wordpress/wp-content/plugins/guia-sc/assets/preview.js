@@ -77,7 +77,9 @@
         var category = categoryField && categoryField.value && categoryField.selectedOptions[0] ? categoryField.selectedOptions[0].text : '';
         var district = value('district_name');
         var description = value('description');
-        var services = value('services');
+        var services = Array.from(form.querySelectorAll('[data-service-label]:checked'), function (field) {
+            return field.dataset.serviceLabel;
+        }).concat(value('services')).filter(Boolean).join('\n');
         var area = value('area');
 
         // Cartão da busca e cabeçalho do perfil
