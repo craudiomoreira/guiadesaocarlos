@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.5
+ * Version: 0.3.6
  */
 
 defined('ABSPATH') || exit;
@@ -264,7 +264,7 @@ function gsc_convida_workflow($id) {
     $saved = get_post_meta($id, '_gsc_convida_workflow', true);
     return wp_parse_args(is_array($saved) ? $saved : array(), array(
         'stage' => 'review', 'eligible' => false, 'reminder_allowed' => false,
-        'sent_at' => 0, 'reminded_at' => 0,
+        'sent_at' => 0, 'reminded_at' => 0, 'replied_at' => 0,
     ));
 }
 
@@ -277,7 +277,7 @@ function gsc_convida_stages() {
 function gsc_convida_reminder_due($state, $confirmed, $blocked, $now) {
     return $confirmed && ! $blocked && $state['eligible'] && $state['reminder_allowed']
         && in_array($state['stage'], array('sent', 'delivered'), true)
-        && $state['sent_at'] && ! $state['reminded_at']
+        && $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at'])
         && $now >= $state['sent_at'] + WEEK_IN_SECONDS;
 }
 
@@ -304,6 +304,9 @@ add_action('add_meta_boxes_gsc_lead', function () {
             printf('<option value="%s" %s>%s</option>', esc_attr($key), selected($state['stage'], $key, false), esc_html($label));
         }
         echo '</select></label></p>';
+        echo '<p><label><input type="checkbox" name="gsc_convida_reply_received" value="1" ';
+        checked(! empty($state['replied_at']) || $state['stage'] === 'replied');
+        echo '> Resposta recebida na caixa do Guia</label></p>';
         if ($state['sent_at']) {
             echo '<p>Primeiro envio registrado em ' . esc_html(wp_date('d/m/Y H:i', $state['sent_at'])) . '.</p>';
         }
@@ -330,6 +333,11 @@ add_action('save_post_gsc_lead', function ($id) {
     $blocked = gsc_convida_email_blocked(get_post_meta($id, '_gsc_convida_email', true));
     $state['eligible'] = $confirmed && ! $blocked && isset($_POST['gsc_convida_eligible']);
     $state['reminder_allowed'] = $state['eligible'] && isset($_POST['gsc_convida_reminder_allowed']);
+    if (isset($_POST['gsc_convida_reply_received']) || $stage === 'replied') {
+        $state['replied_at'] = $state['replied_at'] ?: time();
+    } else {
+        $state['replied_at'] = 0;
+    }
     $state['stage'] = isset(gsc_convida_stages()[$stage]) ? $stage : 'review';
     if ('ready' === $state['stage'] && ! $state['eligible']) {
         $state['stage'] = 'review';
@@ -381,6 +389,8 @@ function gsc_convida_panel($report) {
         gsc_convida_release_panel($contacts);
     }
     if ($report) {
+        gsc_convida_render_dispatch_report();
+        echo '<h2>Resumo da operação</h2>';
         $labels = array('pending' => 'E-mails pendentes', 'blocked' => 'Contatos bloqueados', 'due' => 'Lembretes elegíveis',
             'sent_total' => 'Primeiros convites registrados', 'reminded' => 'Lembretes registrados') + $stages;
         echo '<p>Fichas privadas: ' . esc_html((string) count($contacts)) . '.</p><table class="widefat striped" style="max-width:42rem"><thead><tr><th>Indicador</th><th>Total</th></tr></thead><tbody>';
@@ -1056,7 +1066,7 @@ function gsc_convida_can_release($id) {
     $state = gsc_convida_workflow($id);
     $email = get_post_meta($id, '_gsc_convida_email', true);
     return in_array($state['stage'], array('review', 'ready'), true)
-        && ! $state['sent_at'] && ! $state['reminded_at'] && ! gsc_convida_delivery_allowed($id)
+        && ! $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at']) && ! gsc_convida_delivery_allowed($id)
         && is_email($email) && ! gsc_convida_email_blocked($email)
         && get_post_meta($id, '_gsc_convida_email_status', true) === 'confirmed'
         && get_post_meta($id, '_gsc_convida_text_approved_at', true)
@@ -1148,3 +1158,83 @@ add_action('admin_post_gsc_convida_release_selected', function () {
     wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
     exit;
 });
+
+
+function gsc_convida_dispatch_rows($page = 1) {
+    global $wpdb;
+    if (! function_exists('gsc_mail_table')) {
+        return array();
+    }
+    return $wpdb->get_results($wpdb->prepare(
+        'SELECT contact_id, email_hash, created_at, updated_at, status FROM %i WHERE kind = %s ORDER BY id DESC LIMIT 51 OFFSET %d',
+        gsc_mail_table('mail_log'), 'convida', (max(1, $page) - 1) * 50
+    ));
+}
+
+function gsc_convida_contact_outcome($log) {
+    $id = (int) $log->contact_id;
+    $post = get_post($id);
+    $contact = $post && $post->post_type === 'gsc_lead';
+    $email = $contact ? get_post_meta($id, '_gsc_convida_email', true) : '';
+    $matches = is_email($email) && hash_equals($log->email_hash, hash_hmac('sha256', strtolower($email), wp_salt('auth')));
+    $state = $contact ? gsc_convida_workflow($id) : array('stage' => '', 'replied_at' => 0);
+    $reply = ! empty($state['replied_at']) || $state['stage'] === 'replied';
+    $registration = '';
+    if ($state['stage'] === 'published') {
+        $registration = 'Perfil publicado · registro da equipe';
+    } elseif ($state['stage'] === 'started') {
+        $registration = 'Cadastro iniciado · registro da equipe';
+    }
+    if ($matches && in_array($log->status, array('smtp_accepted', 'transport_accepted'), true)) {
+        $account = get_user_by('email', $email);
+        if ($account && strtotime($account->user_registered . ' UTC') >= (int) $log->created_at) {
+            $registration = 'Conta criada após o convite · mesmo e-mail';
+            if (defined('GSC_BUSINESS') && get_posts(array('post_type' => GSC_BUSINESS, 'post_status' => 'publish',
+                'author' => $account->ID, 'numberposts' => 1, 'fields' => 'ids'))) {
+                $registration = 'Perfil publicado · conta com o mesmo e-mail';
+            }
+        }
+    }
+    return array(
+        'id' => $contact ? $id : 0, 'name' => $contact ? $post->post_title : 'Ficha indisponível',
+        'email' => $matches ? $email : 'Endereço original indisponível',
+        'reply' => $reply, 'registration' => $registration,
+        'blocked' => $matches && gsc_convida_email_blocked($email),
+    );
+}
+
+function gsc_convida_render_dispatch_report() {
+    $page = max(1, absint($_GET['dispatch_page'] ?? 1));
+    $rows = gsc_convida_dispatch_rows($page);
+    echo '<h2>Histórico de convites por contato</h2>';
+    echo '<p>O aceite confirma o encaminhamento pelo transporte. Registre respostas recebidas na caixa do Guia pela ficha. O cadastro é identificado pelo mesmo e-mail ou pelo registro da equipe.</p>';
+    if (! $rows) {
+        echo '<p>Nenhum envio registrado nesta página.</p>';
+        return;
+    }
+    $states = array('smtp_accepted' => 'Aceito pelo SMTP', 'transport_accepted' => 'Aceito pelo transporte',
+        'failed' => 'Falha no envio', 'processing' => 'Processamento sem resultado');
+    echo '<table class="widefat striped"><thead><tr><th>Contato</th><th>Destinatário</th><th>Data e hora</th><th>Envio</th><th>Resposta</th><th>Cadastro</th></tr></thead><tbody>';
+    foreach (array_slice($rows, 0, 50) as $log) {
+        $outcome = gsc_convida_contact_outcome($log);
+        $link = $outcome['id'] ? get_edit_post_link($outcome['id'], 'raw') : '';
+        $name = esc_html($outcome['name']);
+        if ($link) {
+            $name = '<a href="' . esc_url($link) . '">' . $name . '</a>';
+        }
+        printf('<tr><td>%s</td><td>%s%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+            $name, esc_html($outcome['email']), $outcome['blocked'] ? ' · Descadastrado' : '',
+            esc_html(wp_date('d/m/Y H:i', (int) $log->updated_at)),
+            esc_html($states[$log->status] ?? 'Sem resultado'),
+            $outcome['reply'] ? 'Resposta registrada' : 'Sem resposta registrada',
+            esc_html($outcome['registration'] ?: 'Sem cadastro identificado'));
+    }
+    echo '</tbody></table>';
+    $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-reports');
+    if ($page > 1) {
+        echo '<p><a href="' . esc_url(add_query_arg('dispatch_page', $page - 1, $base)) . '">Página anterior</a></p>';
+    }
+    if (count($rows) > 50) {
+        echo '<p><a href="' . esc_url(add_query_arg('dispatch_page', $page + 1, $base)) . '">Próxima página</a></p>';
+    }
+}
