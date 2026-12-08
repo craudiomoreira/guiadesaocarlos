@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.2
+ * Version: 0.3.3
  */
 
 defined('ABSPATH') || exit;
@@ -374,6 +374,7 @@ function gsc_convida_panel($report) {
     echo '<p>O acompanhamento é registrado pela equipe. O envio individual exige confirmação na fila.</p>';
     if (! $report) {
         gsc_convida_delivery_notice();
+        gsc_convida_release_panel($contacts);
     }
     if ($report) {
         $labels = array('pending' => 'E-mails pendentes', 'blocked' => 'Contatos bloqueados', 'due' => 'Lembretes elegíveis',
@@ -879,5 +880,106 @@ add_action('admin_post_gsc_convida_approve_selected', function () {
     }
     set_transient('gsc_convida_review_notice_' . get_current_user_id(), array($updated, count($rows) - $updated), MINUTE_IN_SECONDS);
     wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review'));
+    exit;
+});
+
+
+function gsc_convida_can_release($id) {
+    if (get_post_type($id) !== 'gsc_lead' || get_post_status($id) !== 'private') {
+        return false;
+    }
+    $state = gsc_convida_workflow($id);
+    $email = get_post_meta($id, '_gsc_convida_email', true);
+    return in_array($state['stage'], array('review', 'ready'), true)
+        && ! $state['sent_at'] && ! $state['reminded_at'] && ! gsc_convida_delivery_allowed($id)
+        && is_email($email) && ! gsc_convida_email_blocked($email)
+        && get_post_meta($id, '_gsc_convida_email_status', true) === 'confirmed'
+        && get_post_meta($id, '_gsc_convida_text_approved_at', true)
+        && trim(get_post_meta($id, '_gsc_convida_draft_subject', true)) !== ''
+        && trim(get_post_meta($id, '_gsc_convida_draft_body', true)) !== '';
+}
+
+function gsc_convida_release_panel($contacts) {
+    $candidates = array_values(array_filter($contacts, static function ($post) {
+        return gsc_convida_can_release($post->ID);
+    }));
+    $notice_key = 'gsc_convida_release_' . get_current_user_id();
+    $notice = get_transient($notice_key);
+    if (is_array($notice)) {
+        delete_transient($notice_key);
+        printf('<p class="notice notice-info">%d ficha(s) liberada(s). %d seleção(ões) sem alteração.</p>', $notice[0], $notice[1]);
+    }
+    echo '<h2>Liberar convites em lote</h2>';
+    if (! $candidates) {
+        echo '<p>Nenhum convite revisado aguarda liberação.</p>';
+        return;
+    }
+    $page = max(1, absint($_GET['release_page'] ?? 1));
+    $pages = (int) ceil(count($candidates) / 20);
+    $page = min($page, $pages);
+    echo '<p>Selecione os contatos elegíveis. Liberar coloca a ficha na fila de envio individual.</p>';
+    echo '<form id="gsc-convida-release-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="gsc_convida_release_selected">';
+    wp_nonce_field('gsc_convida_release_selected');
+    echo '<p><label><input type="checkbox" id="gsc-convida-release-all"> Selecionar todos nesta página</label></p>';
+    echo '<table class="widefat striped"><thead><tr><th>Contato</th><th>E-mail confirmado</th></tr></thead><tbody>';
+    foreach (array_slice($candidates, ($page - 1) * 20, 20) as $post) {
+        $id = $post->ID;
+        printf('<tr><td><label><input type="checkbox" name="gsc_release[%d]" value="%s"> %s</label> · <a href="%s">Ver ficha</a></td><td>%s</td></tr>',
+            $id, esc_attr(gsc_convida_review_digest($id)), esc_html($post->post_title),
+            esc_url(get_edit_post_link($id, 'raw')), esc_html(get_post_meta($id, '_gsc_convida_email', true)));
+    }
+    echo '</tbody></table><p><button type="submit" class="button button-primary">Liberar selecionados para envio individual</button></p></form>';
+    if ($pages > 1) {
+        $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites');
+        echo wp_kses_post(paginate_links(array('base' => add_query_arg('release_page', '%#%', $base),
+            'format' => '', 'current' => $page, 'total' => $pages)));
+    }
+    ?>
+    <script>
+    (() => {
+        const all = document.getElementById('gsc-convida-release-all');
+        const boxes = [...all.form.querySelectorAll('input[name^="gsc_release["]')];
+        const button = all.form.querySelector('button[type="submit"]');
+        const refresh = () => {
+            const checked = boxes.filter(box => box.checked).length;
+            all.checked = checked === boxes.length;
+            all.indeterminate = checked > 0 && checked < boxes.length;
+            button.disabled = checked === 0;
+        };
+        all.addEventListener('change', () => {
+            boxes.forEach(box => { box.checked = all.checked; });
+            refresh();
+        });
+        boxes.forEach(box => box.addEventListener('change', refresh));
+        refresh();
+    })();
+    </script>
+    <?php
+}
+
+add_action('admin_post_gsc_convida_release_selected', function () {
+    if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    check_admin_referer('gsc_convida_release_selected');
+    $rows = isset($_POST['gsc_release']) && is_array($_POST['gsc_release'])
+        ? array_slice($_POST['gsc_release'], 0, 20, true) : array();
+    $released = 0;
+    foreach ($rows as $id => $digest) {
+        $id = absint($id);
+        if (! is_string($digest) || ! hash_equals(gsc_convida_review_digest($id), $digest)
+            || ! gsc_convida_can_release($id)) {
+            continue;
+        }
+        $state = gsc_convida_workflow($id);
+        $state['eligible'] = true;
+        $state['stage'] = 'ready';
+        if (update_post_meta($id, '_gsc_convida_workflow', $state)) {
+            ++$released;
+        }
+    }
+    set_transient('gsc_convida_release_' . get_current_user_id(), array($released, count($rows) - $released), MINUTE_IN_SECONDS);
+    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
     exit;
 });
