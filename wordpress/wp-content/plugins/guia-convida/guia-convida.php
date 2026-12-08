@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.11
+ * Version: 0.3.12
  */
 
 defined('ABSPATH') || exit;
@@ -395,9 +395,9 @@ function gsc_convida_panel($report) {
     if ($report) {
         gsc_convida_render_dispatch_report();
         echo '<h2>Resumo da operação</h2>';
-        echo '<p>Em triagem são as fichas que ainda estão sendo preparadas. Revisar textos reúne apenas fichas que já têm um rascunho e aguardam revisão.</p>';
         $labels = array('pending' => 'E-mails não confirmados', 'blocked' => 'Contatos bloqueados', 'due' => 'Lembretes elegíveis',
             'sent_total' => 'Primeiros convites registrados', 'reminded' => 'Lembretes registrados') + $stages;
+        unset($labels['review']);
         echo '<p>Fichas privadas: ' . esc_html((string) count($contacts)) . '.</p><table class="widefat striped" style="max-width:42rem"><thead><tr><th>Indicador</th><th>Total</th></tr></thead><tbody>';
         foreach ($labels as $key => $label) {
             printf('<tr><th scope="row">%s</th><td>%d</td></tr>', esc_html($label), $counts[$key]);
