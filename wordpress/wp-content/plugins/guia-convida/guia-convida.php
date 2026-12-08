@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.3
+ * Version: 0.3.4
  */
 
 defined('ABSPATH') || exit;
@@ -393,12 +393,22 @@ function gsc_convida_panel($report) {
             foreach ($queue as list($contact, $action)) {
                 printf('<tr><td><a href="%s">%s</a></td><td>%s</td><td>',
                     esc_url(get_edit_post_link($contact->ID, 'raw')), esc_html($contact->post_title), esc_html($action));
+                if ($action === 'Convite aprovado' && gsc_convida_delivery_allowed($contact->ID)) {
+                    printf('<label><input form="gsc-convida-send-selected" type="checkbox" name="gsc_dispatch[%d]" value="%s"> Incluir no envio em lote</label>',
+                        $contact->ID, esc_attr(gsc_convida_review_digest($contact->ID)));
+                }
                 if ($action === 'Convite aprovado') {
                     gsc_convida_delivery_form($contact->ID);
                 }
                 echo '</td></tr>';
             }
             echo '</tbody></table>';
+            foreach ($queue as list($contact, $action)) {
+                if ($action === 'Convite aprovado' && gsc_convida_delivery_allowed($contact->ID)) {
+                    gsc_convida_batch_send_form();
+                    break;
+                }
+            }
         }
     }
     echo '</div>';
@@ -688,35 +698,116 @@ function gsc_convida_delivery_form($id) {
     echo '<button class="button button-primary" type="submit">Enviar convite individual</button></form>';
 }
 
+function gsc_convida_send_invite($id) {
+    if (! gsc_convida_delivery_allowed($id)) {
+        return 'ineligible';
+    }
+    $email = get_post_meta($id, '_gsc_convida_email', true);
+    $subject = get_post_meta($id, '_gsc_convida_draft_subject', true);
+    $body = get_post_meta($id, '_gsc_convida_draft_body', true);
+    $optout = gsc_convida_optout_url($email);
+    $html = gsc_convida_invite_preview($body, $optout);
+    $plain = strtr($body, array(
+        '[Cadastrar meu perfil no Guia São Carlos]' => 'Cadastro: https://guiadesaocarlos.com.br/?page_id=17',
+        '[Não quero receber novos convites]' => 'Descadastro: ' . $optout,
+        '[Política de privacidade]' => 'Política de privacidade: ' . gsc_convida_privacy_url(),
+    ));
+    if (! function_exists('gsc_mail') || ! str_contains($html, esc_url($optout)) || ! gsc_convida_privacy_url()) {
+        return 'unavailable';
+    }
+    if (! gsc_convida_delivery_allowed($id)) {
+        return 'ineligible';
+    }
+    $result = gsc_mail('convida', $email, $subject, $plain, 0, $id, 'guia-convida-primeiro-' . $id, $html);
+    if (in_array($result, array('smtp_accepted', 'transport_accepted', 'failed'), true)) {
+        $state = gsc_convida_workflow($id);
+        $state['stage'] = $result === 'failed' ? 'failed' : 'sent';
+        if ($result !== 'failed') {
+            $state['sent_at'] = time();
+        }
+        update_post_meta($id, '_gsc_convida_workflow', $state);
+    }
+    return $result;
+}
+
 add_action('admin_post_gsc_convida_send_one', function () {
     if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         wp_die('Acesso restrito.', '', array('response' => 403));
     }
     $id = isset($_POST['lead']) && is_string($_POST['lead']) ? absint($_POST['lead']) : 0;
     check_admin_referer('gsc_convida_send_one_' . $id);
-    $result = 'ineligible';
-    if (isset($_POST['confirm_send']) && $_POST['confirm_send'] === '1' && gsc_convida_delivery_allowed($id)) {
-        $email = get_post_meta($id, '_gsc_convida_email', true);
-        $subject = get_post_meta($id, '_gsc_convida_draft_subject', true);
-        $body = get_post_meta($id, '_gsc_convida_draft_body', true);
-        $optout = gsc_convida_optout_url($email);
-        $html = gsc_convida_invite_preview($body, $optout);
-        $plain = strtr($body, array(
-            '[Cadastrar meu perfil no Guia São Carlos]' => 'Cadastro: https://guiadesaocarlos.com.br/?page_id=17',
-            '[Não quero receber novos convites]' => 'Descadastro: ' . $optout,
-            '[Política de privacidade]' => 'Política de privacidade: ' . gsc_convida_privacy_url(),
-        ));
-        if (! function_exists('gsc_mail') || ! str_contains($html, esc_url($optout)) || ! gsc_convida_privacy_url()) {
-            $result = 'unavailable';
-        } elseif (gsc_convida_delivery_allowed($id)) {
-            $result = gsc_mail('convida', $email, $subject, $plain, 0, $id, 'guia-convida-primeiro-' . $id, $html);
-            if (in_array($result, array('smtp_accepted', 'transport_accepted', 'failed'), true)) {
-                $state = gsc_convida_workflow($id);
-                $state['stage'] = $result === 'failed' ? 'failed' : 'sent';
-                if ($result !== 'failed') {
-                    $state['sent_at'] = time();
-                }
-                update_post_meta($id, '_gsc_convida_workflow', $state);
+    $result = ($_POST['confirm_send'] ?? '') === '1' ? gsc_convida_send_invite($id) : 'ineligible';
+    set_transient('gsc_convida_dispatch_' . get_current_user_id(), $result, MINUTE_IN_SECONDS);
+    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
+    exit;
+});
+
+function gsc_convida_batch_send_limit() {
+    return 8;
+}
+
+function gsc_convida_batch_send_form() {
+    echo '<form id="gsc-convida-send-selected" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="gsc_convida_send_selected">';
+    wp_nonce_field('gsc_convida_send_selected');
+    echo '<p><label><input type="checkbox" id="gsc-convida-send-all"> Selecionar todos os convites disponíveis (até 8)</label></p>';
+    echo '<p><label><input type="checkbox" name="confirm_batch" value="1" required> Confirmo o envio agora aos endereços selecionados</label></p>';
+    echo '<p><button type="submit" class="button button-primary">Enviar convites selecionados</button></p></form>';
+    ?>
+    <script>
+    (() => {
+        const form = document.getElementById('gsc-convida-send-selected');
+        const selectAll = document.getElementById('gsc-convida-send-all');
+        const boxes = [...document.querySelectorAll('input[form="gsc-convida-send-selected"][type="checkbox"]')];
+        const max = <?php echo (int) gsc_convida_batch_send_limit(); ?>;
+        const refresh = () => {
+            const count = boxes.filter(box => box.checked).length;
+            selectAll.checked = count > 0 && count === Math.min(max, boxes.length);
+            selectAll.indeterminate = count > 0 && !selectAll.checked;
+        };
+        selectAll.addEventListener('change', () => {
+            boxes.forEach((box, index) => { box.checked = selectAll.checked && index < max; });
+            refresh();
+        });
+        boxes.forEach(box => box.addEventListener('change', () => {
+            if (boxes.filter(item => item.checked).length > max) box.checked = false;
+            refresh();
+        }));
+        form.addEventListener('submit', event => {
+            const count = boxes.filter(box => box.checked).length;
+            if (!count || !window.confirm('Confirmar o envio de ' + count + ' convite(s) agora?')) {
+                event.preventDefault();
+            }
+        });
+    })();
+    </script>
+    <?php
+}
+
+add_action('admin_post_gsc_convida_send_selected', function () {
+    if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    check_admin_referer('gsc_convida_send_selected');
+    $rows = isset($_POST['gsc_dispatch']) && is_array($_POST['gsc_dispatch']) ? $_POST['gsc_dispatch'] : array();
+    $result = array('accepted' => 0, 'failed' => 0, 'skipped' => count($rows));
+    if (($_POST['confirm_batch'] ?? '') === '1' && count($rows) <= gsc_convida_batch_send_limit()) {
+        $started = microtime(true);
+        foreach ($rows as $id => $digest) {
+            if (microtime(true) - $started >= 18) {
+                break;
+            }
+            $id = absint($id);
+            if (! is_string($digest) || ! hash_equals(gsc_convida_review_digest($id), $digest)) {
+                continue;
+            }
+            $status = gsc_convida_send_invite($id);
+            if (in_array($status, array('smtp_accepted', 'transport_accepted'), true)) {
+                ++$result['accepted'];
+                --$result['skipped'];
+            } elseif ($status === 'failed') {
+                ++$result['failed'];
+                --$result['skipped'];
             }
         }
     }
@@ -732,6 +823,11 @@ function gsc_convida_delivery_notice() {
         return;
     }
     delete_transient($key);
+    if (is_array($result)) {
+        printf('<p class="notice notice-info">%d aceito(s) pelo transporte, %d falha(s), %d sem envio nesta rodada.</p>',
+            $result['accepted'], $result['failed'], $result['skipped']);
+        return;
+    }
     $messages = array(
         'smtp_accepted' => 'O servidor SMTP aceitou o convite.',
         'transport_accepted' => 'O transporte aceitou o convite.',
