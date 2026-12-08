@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.4
+ * Version: 0.3.5
  */
 
 defined('ABSPATH') || exit;
@@ -371,9 +371,13 @@ function gsc_convida_panel($report) {
         }
     }
     echo '<div class="wrap"><h1>' . ($report ? 'Relatórios do Guia Convida' : 'Convites do Guia Convida') . '</h1>';
-    echo '<p>O acompanhamento é registrado pela equipe. O envio individual exige confirmação na fila.</p>';
+    echo '<p>O acompanhamento é registrado pela equipe. O envio selecionado exige uma confirmação.</p>';
     if (! $report) {
         gsc_convida_delivery_notice();
+        $batch = get_option('gsc_convida_send_batch');
+        if (is_array($batch)) {
+            printf('<p><strong>Lote em processamento.</strong> %d convite(s) ainda na fila. Atualize a página para conferir o resultado.</p>', count($batch['rows']));
+        }
         gsc_convida_release_panel($contacts);
     }
     if ($report) {
@@ -743,15 +747,15 @@ add_action('admin_post_gsc_convida_send_one', function () {
 });
 
 function gsc_convida_batch_send_limit() {
-    return 8;
+    return 20;
 }
 
 function gsc_convida_batch_send_form() {
     echo '<form id="gsc-convida-send-selected" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
     echo '<input type="hidden" name="action" value="gsc_convida_send_selected">';
     wp_nonce_field('gsc_convida_send_selected');
-    echo '<p><label><input type="checkbox" id="gsc-convida-send-all"> Selecionar todos os convites disponíveis (até 8)</label></p>';
-    echo '<p><label><input type="checkbox" name="confirm_batch" value="1" required> Confirmo o envio agora aos endereços selecionados</label></p>';
+    echo '<p><label><input type="checkbox" id="gsc-convida-send-all"> Selecionar todos os convites disponíveis (até 20)</label></p>';
+    echo '<input type="hidden" name="confirm_batch" value="">';
     echo '<p><button type="submit" class="button button-primary">Enviar convites selecionados</button></p></form>';
     ?>
     <script>
@@ -777,44 +781,107 @@ function gsc_convida_batch_send_form() {
             const count = boxes.filter(box => box.checked).length;
             if (!count || !window.confirm('Confirmar o envio de ' + count + ' convite(s) agora?')) {
                 event.preventDefault();
+                return;
             }
+            form.elements.confirm_batch.value = '1';
         });
     })();
     </script>
     <?php
 }
 
+
+function gsc_convida_batch_worker($batch_id) {
+    $key = 'gsc_convida_send_batch';
+    $job = get_option($key);
+    if (! is_array($job) || $job['id'] !== $batch_id) {
+        return;
+    }
+    // Keep a recovery event until the job is complete.
+    if (! wp_next_scheduled('gsc_convida_process_batch', array($batch_id))
+        && ! wp_schedule_single_event(time() + 45, 'gsc_convida_process_batch', array($batch_id))) {
+        return;
+    }
+    $lock = 'gsc_convida_send_lock_' . $batch_id;
+    $expires = (int) get_option($lock);
+    if ($expires && time() > $expires) {
+        delete_option($lock);
+    }
+    if (! add_option($lock, time() + 90, '', false)) {
+        return;
+    }
+    try {
+        $job = get_option($key);
+        if (! is_array($job) || $job['id'] !== $batch_id) {
+            return;
+        }
+        $started = microtime(true);
+        foreach ($job['rows'] as $id => $digest) {
+            if (microtime(true) - $started >= 12) {
+                break;
+            }
+            $id = absint($id);
+            $status = is_string($digest) && hash_equals(gsc_convida_review_digest($id), $digest)
+                ? gsc_convida_send_invite($id) : 'ineligible';
+            if (in_array($status, array('smtp_accepted', 'transport_accepted'), true)) {
+                ++$job['result']['accepted'];
+            } elseif ($status === 'failed') {
+                ++$job['result']['failed'];
+            } else {
+                ++$job['result']['skipped'];
+            }
+            unset($job['rows'][$id]);
+            update_option($key, $job, false);
+        }
+        if (! $job['rows']) {
+            set_transient('gsc_convida_dispatch_' . $job['user'], $job['result'], DAY_IN_SECONDS);
+            delete_option($key);
+            wp_clear_scheduled_hook('gsc_convida_process_batch', array($batch_id));
+        }
+    } finally {
+        delete_option($lock);
+    }
+}
+add_action('gsc_convida_process_batch', 'gsc_convida_batch_worker');
+
 add_action('admin_post_gsc_convida_send_selected', function () {
     if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         wp_die('Acesso restrito.', '', array('response' => 403));
     }
     check_admin_referer('gsc_convida_send_selected');
+    $user = get_current_user_id();
     $rows = isset($_POST['gsc_dispatch']) && is_array($_POST['gsc_dispatch']) ? $_POST['gsc_dispatch'] : array();
-    $result = array('accepted' => 0, 'failed' => 0, 'skipped' => count($rows));
-    if (($_POST['confirm_batch'] ?? '') === '1' && count($rows) <= gsc_convida_batch_send_limit()) {
-        $started = microtime(true);
+    $notice = 'ineligible';
+    if (($_POST['confirm_batch'] ?? '') === '1' && $rows && count($rows) <= gsc_convida_batch_send_limit()) {
+        $selected = array();
         foreach ($rows as $id => $digest) {
-            if (microtime(true) - $started >= 18) {
-                break;
-            }
             $id = absint($id);
-            if (! is_string($digest) || ! hash_equals(gsc_convida_review_digest($id), $digest)) {
-                continue;
+            if (is_string($digest) && hash_equals(gsc_convida_review_digest($id), $digest) && gsc_convida_delivery_allowed($id)) {
+                $selected[$id] = $digest;
             }
-            $status = gsc_convida_send_invite($id);
-            if (in_array($status, array('smtp_accepted', 'transport_accepted'), true)) {
-                ++$result['accepted'];
-                --$result['skipped'];
-            } elseif ($status === 'failed') {
-                ++$result['failed'];
-                --$result['skipped'];
+        }
+        if ($selected) {
+            $batch_id = wp_generate_uuid4();
+            $job = array('id' => $batch_id, 'rows' => $selected, 'user' => $user,
+                'result' => array('accepted' => 0, 'failed' => 0, 'skipped' => count($rows) - count($selected)));
+            if (! add_option('gsc_convida_send_batch', $job, '', false)) {
+                $notice = 'batch_running';
+            } elseif (! wp_schedule_single_event(time(), 'gsc_convida_process_batch', array($batch_id))) {
+                delete_option('gsc_convida_send_batch');
+                $notice = 'unavailable';
+            } else {
+                $notice = 'batch_queued';
             }
         }
     }
-    set_transient('gsc_convida_dispatch_' . get_current_user_id(), $result, MINUTE_IN_SECONDS);
+    set_transient('gsc_convida_dispatch_' . $user, $notice, MINUTE_IN_SECONDS);
+    if ($notice === 'batch_queued') {
+        spawn_cron();
+    }
     wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
     exit;
 });
+
 
 function gsc_convida_delivery_notice() {
     $key = 'gsc_convida_dispatch_' . get_current_user_id();
@@ -829,6 +896,8 @@ function gsc_convida_delivery_notice() {
         return;
     }
     $messages = array(
+        'batch_queued' => 'Lote confirmado e encaminhado para processamento.',
+        'batch_running' => 'Já existe um lote em processamento. Aguarde a conclusão.',
         'smtp_accepted' => 'O servidor SMTP aceitou o convite.',
         'transport_accepted' => 'O transporte aceitou o convite.',
         'failed' => 'O transporte retornou falha. Confira o registro antes de tentar novamente.',
