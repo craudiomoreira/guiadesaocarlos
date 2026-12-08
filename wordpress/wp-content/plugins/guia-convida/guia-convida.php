@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.10
+ * Version: 0.3.11
  */
 
 defined('ABSPATH') || exit;
@@ -273,7 +273,7 @@ function gsc_convida_workflow($id) {
 }
 
 function gsc_convida_stages() {
-    return array('review' => 'Em revisão', 'ready' => 'Aprovado para envio',
+    return array('review' => 'Em triagem', 'ready' => 'Aprovado para envio',
         'sent' => 'Enviado', 'delivered' => 'Entrega registrada', 'failed' => 'Falha',
         'replied' => 'Respondeu', 'started' => 'Cadastro iniciado', 'published' => 'Perfil publicado');
 }
@@ -395,6 +395,7 @@ function gsc_convida_panel($report) {
     if ($report) {
         gsc_convida_render_dispatch_report();
         echo '<h2>Resumo da operação</h2>';
+        echo '<p>Em triagem são as fichas que ainda estão sendo preparadas. Revisar textos reúne apenas fichas que já têm um rascunho e aguardam revisão.</p>';
         $labels = array('pending' => 'E-mails não confirmados', 'blocked' => 'Contatos bloqueados', 'due' => 'Lembretes elegíveis',
             'sent_total' => 'Primeiros convites registrados', 'reminded' => 'Lembretes registrados') + $stages;
         echo '<p>Fichas privadas: ' . esc_html((string) count($contacts)) . '.</p><table class="widefat striped" style="max-width:42rem"><thead><tr><th>Indicador</th><th>Total</th></tr></thead><tbody>';
@@ -459,7 +460,7 @@ add_action('manage_gsc_lead_posts_custom_column', function ($column, $id) {
     }
     if ('gsc_convida_stage' === $column) {
         $state = gsc_convida_workflow($id);
-        echo esc_html(gsc_convida_stages()[$state['stage']] ?? 'Em revisão');
+        echo esc_html(gsc_convida_stages()[$state['stage']] ?? 'Em triagem');
     }
 }, 10, 2);
 
