@@ -159,3 +159,5 @@ Relatório 0.3.10 publicado em 08/12/2026. Rótulo do indicador trocado de E-mai
 Relatório 0.3.11 publicado em 08/12/2026. Etapa de ficha renomeada para Em triagem e resumo esclarece seu vínculo com Revisar textos. Texto e estado interno da ficha permanecem separados. Lint, arquivo remoto e coleta desligada verificados. Recibo .local/convida-triagem-label-20261208.json.
 
 Resumo do relatório 0.3.12 publicado em 08/12/2026. Removida apenas a linha Em triagem do resumo, mantendo E-mails não confirmados e a etapa nas fichas. Lint, hash remoto e coleta desligada conferidos. Recibo privado .local/convida-summary-20261208.json.
+
+Resumo do relatório 0.3.13 publicado em 08/12/2026. O contador histórico passou a se chamar Convites enviados. A linha redundante Enviado foi retirada apenas do resumo. Lint, arquivo remoto e coleta desligada conferidos. Recibo privado .local/convida-summary-sent-20261208.json.
