@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.0
+ * Version: 0.3.1
  */
 
 defined('ABSPATH') || exit;
@@ -750,7 +750,8 @@ add_action('admin_menu', function () {
 
 function gsc_convida_review_digest($id) {
     return hash('sha256', get_post_meta($id, '_gsc_convida_draft_subject', true) . "\n"
-        . get_post_meta($id, '_gsc_convida_draft_body', true));
+        . get_post_meta($id, '_gsc_convida_draft_body', true) . "\n"
+        . get_post_meta($id, '_gsc_convida_email', true));
 }
 
 function gsc_convida_review_page() {
@@ -765,20 +766,28 @@ function gsc_convida_review_page() {
     }
     $page = max(1, absint($_GET['review_page'] ?? 1));
     $query = new WP_Query(array('post_type' => 'gsc_lead', 'post_status' => 'private',
-        'posts_per_page' => 20, 'paged' => $page, 'meta_query' => gsc_convida_pending_text_meta_query()));
-    echo '<div class="wrap"><h1>Revisar textos dos convites</h1>';
+        'posts_per_page' => 20, 'paged' => $page, 'meta_query' => array(
+            'relation' => 'AND',
+            gsc_convida_preview_meta_query(),
+            array('relation' => 'OR',
+                array('key' => '_gsc_convida_text_approved_at', 'compare' => 'NOT EXISTS'),
+                array('key' => '_gsc_convida_email_status', 'compare' => 'NOT EXISTS'),
+                array('key' => '_gsc_convida_email_status', 'value' => 'confirmed', 'compare' => '!=')),
+        )));
+    echo '<div class="wrap"><h1>Revisar textos e e-mails</h1>';
     if ($notice) {
-        printf('<p class="notice notice-info">%d texto(s) aprovado(s). %d seleção(ões) não aprovada(s).</p>', $notice[0], $notice[1]);
+        $label = ($notice[2] ?? '') === 'confirm_emails' ? 'e-mail(s) confirmado(s)' : 'texto(s) aprovado(s)';
+        printf('<p class="notice notice-info">%d %s. %d seleção(ões) sem alteração.</p>', $notice[0], esc_html($label), $notice[1]);
     }
-    echo '<p>Abra as prévias e marque os textos que deseja aprovar. Confirmar um texto aqui não altera o e-mail nem envia o convite.</p>';
+    echo '<p>Confira o texto e a fonte de cada contato. Marque as fichas desejadas e escolha uma das ações abaixo. Confirmar o e-mail registra que você verificou o endereço do negócio.</p>';
     if (! $query->posts) {
-        echo '<p>Nenhum texto aguardando revisão nesta página.</p></div>';
+        echo '<p>Nenhum texto ou e-mail aguardando revisão nesta página.</p></div>';
         return;
     }
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
     echo '<input type="hidden" name="action" value="gsc_convida_approve_selected">';
     wp_nonce_field('gsc_convida_approve_selected');
-    echo '<p><button class="button button-primary" type="submit">Aprovar textos selecionados</button></p>';
+    echo '<p><button class="button button-primary" type="submit" name="gsc_review_action" value="approve_texts">Aprovar textos selecionados</button> <button class="button" type="submit" name="gsc_review_action" value="confirm_emails">Confirmar e-mails selecionados</button></p>';
     foreach ($query->posts as $post) {
         $id = $post->ID;
         $subject = get_post_meta($id, '_gsc_convida_draft_subject', true);
@@ -787,14 +796,23 @@ function gsc_convida_review_page() {
         printf('<section style="background:#fff;border:1px solid #ccd0d4;margin:12px 0;padding:14px"><label><input type="checkbox" name="gsc_texts[%d]" value="%s"> <strong>%s</strong></label>',
             $id, esc_attr(gsc_convida_review_digest($id)), esc_html($post->post_title));
         printf('<p>%s · <a href="%s">Editar ficha</a></p>', esc_html($subject), esc_url(get_edit_post_link($id, 'raw')));
+        $email = get_post_meta($id, '_gsc_convida_email', true);
+        $confirmed = get_post_meta($id, '_gsc_convida_email_status', true) === 'confirmed';
+        $status = gsc_convida_email_blocked($email) ? 'Descadastrado' : ($confirmed ? 'Confirmado' : 'Pendente');
+        $text_status = get_post_meta($id, '_gsc_convida_text_approved_at', true) ? 'Aprovado' : 'Em revisão';
+        printf('<p><strong>E-mail:</strong> %s · %s <br><strong>Texto:</strong> %s</p>', esc_html($email), esc_html($status), esc_html($text_status));
+        echo '<p><strong>Origem do endereço:</strong> CNPJá</p>';
         if (is_array($note) && ! empty($note['summary'])) {
             echo '<p>' . esc_html($note['summary']) . '</p>';
+            foreach (($note['sources'] ?? array()) as $source) {
+                echo '<p><a href="' . esc_url($source[1]) . '" target="_blank" rel="noopener noreferrer">' . esc_html($source[0]) . '</a></p>';
+            }
         }
         echo '<details><summary>Ver prévia HTML</summary><iframe loading="lazy" title="' . esc_attr($subject)
             . '" sandbox="allow-popups allow-popups-to-escape-sandbox" style="display:block;width:100%;height:650px;border:0;max-width:720px" srcdoc="'
             . esc_attr(gsc_convida_invite_preview($body)) . '"></iframe></details></section>';
     }
-    echo '<p><button class="button button-primary" type="submit">Aprovar textos selecionados</button></p></form>';
+    echo '<p><button class="button button-primary" type="submit" name="gsc_review_action" value="approve_texts">Aprovar textos selecionados</button> <button class="button" type="submit" name="gsc_review_action" value="confirm_emails">Confirmar e-mails selecionados</button></p></form>';
     if ($query->max_num_pages > 1) {
         echo wp_kses_post(paginate_links(array('base' => add_query_arg('review_page', '%#%', $base),
             'format' => '', 'current' => $page, 'total' => $query->max_num_pages)));
@@ -808,20 +826,27 @@ add_action('admin_post_gsc_convida_approve_selected', function () {
     }
     check_admin_referer('gsc_convida_approve_selected');
     $rows = isset($_POST['gsc_texts']) && is_array($_POST['gsc_texts']) ? array_slice($_POST['gsc_texts'], 0, 20, true) : array();
-    $approved = 0;
+    $updated = 0;
+    $action = ($_POST['gsc_review_action'] ?? '') === 'confirm_emails' ? 'confirm_emails' : 'approve_texts';
     foreach ($rows as $id => $digest) {
         $id = absint($id);
         if (! is_string($digest) || get_post_type($id) !== 'gsc_lead' || get_post_status($id) !== 'private'
             || ! get_post_meta($id, '_gsc_convida_draft_subject', true) || ! get_post_meta($id, '_gsc_convida_draft_body', true)
-            || get_post_meta($id, '_gsc_convida_text_approved_at', true)
             || ! hash_equals(gsc_convida_review_digest($id), $digest)) {
             continue;
         }
-        if (add_post_meta($id, '_gsc_convida_text_approved_at', time(), true)) {
-            ++$approved;
+        if ($action === 'confirm_emails') {
+            $email = get_post_meta($id, '_gsc_convida_email', true);
+            if (is_email($email) && ! gsc_convida_email_blocked($email)
+                && get_post_meta($id, '_gsc_convida_email_status', true) !== 'confirmed'
+                && update_post_meta($id, '_gsc_convida_email_status', 'confirmed')) {
+                ++$updated;
+            }
+        } elseif (add_post_meta($id, '_gsc_convida_text_approved_at', time(), true)) {
+            ++$updated;
         }
     }
-    set_transient('gsc_convida_review_notice_' . get_current_user_id(), array($approved, count($rows) - $approved), MINUTE_IN_SECONDS);
+    set_transient('gsc_convida_review_notice_' . get_current_user_id(), array($updated, count($rows) - $updated, $action), MINUTE_IN_SECONDS);
     wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review'));
     exit;
 });
