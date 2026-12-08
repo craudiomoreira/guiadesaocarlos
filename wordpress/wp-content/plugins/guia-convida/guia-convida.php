@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.7
+ * Version: 0.3.8
  */
 
 defined('ABSPATH') || exit;
@@ -1208,6 +1208,12 @@ function gsc_convida_contact_outcome($log) {
 function gsc_convida_render_dispatch_report() {
     $page = max(1, absint($_GET['dispatch_page'] ?? 1));
     $rows = gsc_convida_dispatch_rows($page);
+    $internal = get_option('gsc_convida_internal_reply_test');
+    if (is_array($internal) && ! empty($internal['received_at'])) {
+        echo '<h2>Validação interna de respostas</h2>';
+        printf('<p>Resposta ao teste interno identificada em %s. Esta verificação fica fora das métricas dos convites comerciais.</p>',
+            esc_html(wp_date('d/m/Y H:i', (int) $internal['received_at'])));
+    }
     echo '<h2>Histórico de convites por contato</h2>';
     echo '<p>A leitura da caixa identifica respostas pelo mesmo endereço e assunto do convite. Respostas por outro endereço podem ser registradas na ficha. O cadastro é associado pelo mesmo e-mail ou pelo registro da equipe.</p>';
     $sync = get_option('gsc_convida_reply_sync_status');
