@@ -85,3 +85,47 @@ Validação no WordPress local 7.1.5 com dados fictícios: segunda fechada, dois
 ## Conferência final de horários (05/12/2026)
 
 No painel do anunciante em largura simulada de 390 px, funcionaram Fechado, adicionar dois turnos e copiar para outros dias, sem salvar o perfil inspecionado. Depois, o perfil fictício 138 foi salvo com segunda Fechado e terça, quinta e sexta das 11h30 às 14h30 e das 19h às 22h30. Na conferência pública, segunda mostrou Fechado e cada turno apareceu na sua linha. O perfil voltou a rascunho com os horários preservados e ficou indisponível para visitantes. Recibo privado .local/qa-hours-production-20261205.json. Pausa solicitada pelo usuário. Retomar pela rotina inicial de AGENTS.md.
+
+## Guia Convida (08/12/2026)
+
+Primeira etapa local: plugin independente para importar fichas privadas via CNPJá (São Carlos, padarias e instalações elétricas), com rodada manual e semanal, deduplicação por CNPJ e dois rascunhos de abordagem. Requer GSC_CNPJA_KEY no wp-config.php do ambiente de teste. Integração com perfis, elegibilidade, descadastro e envio ficam para a próxima etapa. Sem publicação ou envio de e-mail.
+
+Validação local em 08/12/2026: configuração privada da chave Free no wp-config.php, PHP lint aprovado, banco local na porta 3318 iniciado e 1722 arquivos ausentes do núcleo repostos do ZIP da mesma versão. WordPress de teste confirmado em 127.0.0.1:8188. Plugin ativado via WP-CLI. Primeira rodada: 47 novas fichas privadas. Repetição: 0 novas, total privado 47. Sem envio de e-mails ou publicação em produção.
+
+## Guia Convida em produção (08/12/2026)
+
+Ativado somente o painel do plugin Guia Convida. Backup SQL DPAPI validado antes da instalação. Arquivo remoto conferido por hash, agendamento de importação ausente e ativação confirmada. Home HTTP 200, painel visitante redireciona ao login, REST de ficha devolve 401. As rotas /explorar/, /cadastro/ e /entrar/ devolveram 404 antes e depois da ativação na checagem direta. Os oito rascunhos e as fichas ficaram no WordPress de teste. Nenhum e-mail foi enviado. Próximo passo: preparar envio e descadastro e testar com um endereço do usuário. Recibo privado em .local/deploy-convida-20261208.json.
+
+## Painel Guia Convida 0.2.0 (08/12/2026)
+
+Implementado e instalado no WordPress local: Contatos com confirmação e etapa, fila de Convites e Relatórios com acompanhamento manual. Lembrete elegível a partir do sétimo dia quando autorizado, confirmado, sem descadastro, falha, resposta, cadastro iniciado, perfil publicado ou lembrete registrado. PHP lint e WP-CLI validaram regras, 47 fichas, fila inicial vazia e ausência de cron. Sem disparos. Em produção segue o painel anterior com descadastro funcional, já validado em produção com identificador fictício antes do envio HTML interno. A versão 0.2.0 ainda não foi publicada nem enviada ao GitHub.
+
+### Publicação do painel 0.2.0 (08/12/2026)
+
+Publicado somente o arquivo do Guia Convida. Versão ativa, leitura remota por hash, backup DPAPI da versão anterior e ausência do cron conferidos. As três rotas administrativas exigiram login como visitante, a home respondeu 200 e o descadastro rejeitou link inválido. As 47 fichas e os oito rascunhos ficaram no WordPress local. Nenhum e-mail enviado. Recibo privado em .local/deploy-convida-panel-20261208.json.
+
+Migração em 08/12/2026: 47 fichas privadas e 8 rascunhos copiados do WordPress local ao site após backup SQL DPAPI. Os 47 e-mails foram verificados como pendentes e as fichas em revisão. Repetição sem duplicatas. Rota temporária retirada e coleta automática ausente. Sem envio de e-mails.
+
+Prévia HTML 0.2.1 publicada em 08/12/2026. Verificadas as oito prévias nas 47 fichas privadas, todos os e-mails pendentes, agendamento desligado e hash remoto. Botão e rodapé são ilustrativos na prévia. Backup DPAPI da versão anterior e recibo .local/deploy-convida-preview-20261208.json. Sem envio.
+
+Filtro Com prévia HTML 0.2.2 publicado em 08/12/2026. Teste local e verificação administrativa em produção retornaram oito fichas, de 47 privadas e pendentes. Ativação, hash, backup DPAPI, exigência de login e ausência de cron conferidos. Sem envio. Recibo privado .local/deploy-convida-filter-20261208.json.
+
+Editor de assunto e texto com prévia dinâmica 0.2.3 publicado em 08/12/2026. Lint PHP/JS e salvamento seguido de restauração do rascunho conferidos localmente. Produção conferida por hash e consulta autenticada: oito editores, 47 fichas pendentes, cron ausente. Nenhum convite aprovado ou enviado. Backup DPAPI e recibo privado em .local/deploy-convida-editor-20261208.json.
+
+Aprovação editorial 0.2.4 publicada em 08/12/2026. Em teste local, aprovar retirou a ficha do filtro, editar retornou à revisão, e status do e-mail e elegibilidade permaneceram iguais. Em produção, botão e filtro conferidos em modo leitura, oito textos aguardando revisão, 47 e-mails pendentes e cron desligado. Nenhuma aprovação em produção e nenhum envio. Backup DPAPI e recibo .local/deploy-convida-approval-20261208.json.
+
+Link oficial do portal 0.2.5 publicado em 08/12/2026. Nos oito rascunhos de produção, o marcador foi trocado pelo URL oficial e a prévia em HTML validada com link clicável de destino fixo. Oito textos aguardando aprovação e 47 e-mails pendentes. Coleta desligada e nenhum envio. Backups DPAPI de banco e plugin e recibo em .local/convida-portal-link-20261208.json.
+
+Botão de cadastro 0.2.6 publicado em 08/12/2026. Os oito HTMLs apontam para a página 17, que respondeu 200 e apresentou os campos de cadastro. Oito textos em revisão, 47 e-mails pendentes, coleta desligada e nenhum envio. Backup DPAPI e recibo privado .local/convida-cadastro-20261208.json.
+
+Rodapé e assinatura 0.2.7 publicados em 08/12/2026. Oito prévias com política de privacidade real, descadastro de demonstração e imagem de assinatura fornecida pelo usuário. Política HTTP 200. Abertura e confirmação do teste verificadas com contagem de bloqueios preservada. Oito em revisão, 47 pendentes, coleta desligada e nenhum envio. Recibo privado .local/convida-footer-20261208.json.
+
+Assinatura do convite atualizada em 08/12/2026 com a imagem em traço preto enviada pelo usuário. Apenas a imagem compartilhada pelas oito prévias foi trocada, com backup DPAPI e conferência dos bytes na origem pública. Coleta desligada, nenhum rascunho aprovado e nenhum envio. Recibo .local/convida-assinatura-20261208.json.
+
+Envio individual 0.2.8 publicado em 08/12/2026. Botão com confirmação explícita por endereço, condicionado à aprovação do texto, confirmação do contato, elegibilidade, etapa de envio, descadastro e ausência de envio anterior. Usa descadastro real e deduplicação do transporte. Teste local das travas sem transporte; produção conferida em leitura, oito textos em revisão, 47 pendentes, zero elegíveis e zero enviados, coleta desligada. Backup DPAPI e recibo .local/convida-send-20261208.json.
+
+## Fechamento do piloto (08/12/2026)
+
+Fluxo completo do botão validado no WordPress local com o transporte interceptado. A ficha fictícia teve uma única tentativa para seu endereço de teste, HTML com a assinatura e descadastro real, registro de envio e bloqueio de repetição. As tentativas com e-mail pendente, texto sem aprovação, falta de confirmação explícita ou descadastro foram recusadas antes do transporte. Ficha e registro sintéticos removidos do ambiente de teste. Nenhum e-mail real nessa validação.
+
+Produção com Guia Convida 0.2.8, 47 e-mails pendentes, oito rascunhos para revisão individual e coleta automática desligada. A próxima operação editorial é aprovar cada texto e verificar o canal profissional e a elegibilidade antes de usar o botão de envio individual. A versão publicada foi conferida por hash e o histórico de backups e verificações está em .local. Dados reais do CRM, credenciais e recibos privados não entram no Git.
