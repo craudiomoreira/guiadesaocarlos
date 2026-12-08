@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.6
+ * Version: 0.3.7
  */
 
 defined('ABSPATH') || exit;
@@ -262,10 +262,12 @@ add_action('admin_post_nopriv_gsc_convida_optout', 'gsc_convida_handle_optout');
 /* Campaign review stays separate from delivery. */
 function gsc_convida_workflow($id) {
     $saved = get_post_meta($id, '_gsc_convida_workflow', true);
-    return wp_parse_args(is_array($saved) ? $saved : array(), array(
+    $state = wp_parse_args(is_array($saved) ? $saved : array(), array(
         'stage' => 'review', 'eligible' => false, 'reminder_allowed' => false,
         'sent_at' => 0, 'reminded_at' => 0, 'replied_at' => 0,
     ));
+    $state['auto_reply_at'] = (int) get_post_meta($id, '_gsc_convida_auto_reply_at', true);
+    return $state;
 }
 
 function gsc_convida_stages() {
@@ -277,7 +279,7 @@ function gsc_convida_stages() {
 function gsc_convida_reminder_due($state, $confirmed, $blocked, $now) {
     return $confirmed && ! $blocked && $state['eligible'] && $state['reminder_allowed']
         && in_array($state['stage'], array('sent', 'delivered'), true)
-        && $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at'])
+        && $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at']) && empty($state['auto_reply_at'])
         && $now >= $state['sent_at'] + WEEK_IN_SECONDS;
 }
 
@@ -1066,7 +1068,7 @@ function gsc_convida_can_release($id) {
     $state = gsc_convida_workflow($id);
     $email = get_post_meta($id, '_gsc_convida_email', true);
     return in_array($state['stage'], array('review', 'ready'), true)
-        && ! $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at']) && ! gsc_convida_delivery_allowed($id)
+        && ! $state['sent_at'] && ! $state['reminded_at'] && empty($state['replied_at']) && empty($state['auto_reply_at']) && ! gsc_convida_delivery_allowed($id)
         && is_email($email) && ! gsc_convida_email_blocked($email)
         && get_post_meta($id, '_gsc_convida_email_status', true) === 'confirmed'
         && get_post_meta($id, '_gsc_convida_text_approved_at', true)
@@ -1198,7 +1200,7 @@ function gsc_convida_contact_outcome($log) {
     return array(
         'id' => $contact ? $id : 0, 'name' => $contact ? $post->post_title : 'Ficha indisponível',
         'email' => $matches ? $email : 'Endereço original indisponível',
-        'reply' => $reply, 'registration' => $registration,
+        'reply' => $reply || ! empty($state['auto_reply_at']), 'auto_reply_at' => $state['auto_reply_at'] ?? 0, 'registration' => $registration,
         'blocked' => $matches && gsc_convida_email_blocked($email),
     );
 }
@@ -1207,7 +1209,16 @@ function gsc_convida_render_dispatch_report() {
     $page = max(1, absint($_GET['dispatch_page'] ?? 1));
     $rows = gsc_convida_dispatch_rows($page);
     echo '<h2>Histórico de convites por contato</h2>';
-    echo '<p>O aceite confirma o encaminhamento pelo transporte. Registre respostas recebidas na caixa do Guia pela ficha. O cadastro é identificado pelo mesmo e-mail ou pelo registro da equipe.</p>';
+    echo '<p>A leitura da caixa identifica respostas pelo mesmo endereço e assunto do convite. Respostas por outro endereço podem ser registradas na ficha. O cadastro é associado pelo mesmo e-mail ou pelo registro da equipe.</p>';
+    $sync = get_option('gsc_convida_reply_sync_status');
+    if (is_array($sync)) {
+        $labels = array('ok' => 'concluída', 'partial' => 'parcial', 'unavailable' => 'caixa indisponível');
+        printf('<p>Última consulta à caixa: %s · %s · %d endereço(s) verificado(s).</p>', esc_html(wp_date('d/m/Y H:i', $sync['at'])),
+            esc_html($labels[$sync['status']] ?? 'sem resultado'), $sync['checked']);
+    }
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="gsc_convida_reply_sync">';
+    wp_nonce_field('gsc_convida_reply_sync');
+    echo '<p><button type="submit" class="button">Atualizar respostas agora</button></p></form>';
     if (! $rows) {
         echo '<p>Nenhum envio registrado nesta página.</p>';
         return;
@@ -1226,7 +1237,7 @@ function gsc_convida_render_dispatch_report() {
             $name, esc_html($outcome['email']), $outcome['blocked'] ? ' · Descadastrado' : '',
             esc_html(wp_date('d/m/Y H:i', (int) $log->updated_at)),
             esc_html($states[$log->status] ?? 'Sem resultado'),
-            $outcome['reply'] ? 'Resposta registrada' : 'Sem resposta registrada',
+            esc_html($outcome['auto_reply_at'] ? 'Resposta identificada em ' . wp_date('d/m/Y H:i', $outcome['auto_reply_at']) : ($outcome['reply'] ? 'Resposta registrada pela equipe' : 'Sem resposta registrada')),
             esc_html($outcome['registration'] ?: 'Sem cadastro identificado'));
     }
     echo '</tbody></table>';
@@ -1238,3 +1249,202 @@ function gsc_convida_render_dispatch_report() {
         echo '<p><a href="' . esc_url(add_query_arg('dispatch_page', $page + 1, $base)) . '">Próxima página</a></p>';
     }
 }
+
+
+/** Read only message headers from the Guide inbox, using the same TLS host as SMTP. */
+function gsc_convida_imap_quote($value) {
+    if (strpbrk($value, "\r\n\0") !== false) {
+        throw new RuntimeException('invalid_imap_value');
+    }
+    return '"' . addcslashes($value, "\\\"") . '"';
+}
+
+function gsc_convida_imap_command($socket, $command) {
+    static $next_tag = 0;
+    $tag = 'G' . ++$next_tag;
+    $request = $tag . ' ' . $command . "\r\n";
+    if (fwrite($socket, $request) !== strlen($request)) {
+        throw new RuntimeException('imap_write');
+    }
+    $lines = array();
+    $literals = array();
+    for ($count = 0; $count < 150; ++$count) {
+        $line = fgets($socket, 65536);
+        if ($line === false) {
+            throw new RuntimeException('imap_read');
+        }
+        if (str_starts_with($line, $tag . ' ')) {
+            if (! str_starts_with($line, $tag . ' OK ')) {
+                throw new RuntimeException('imap_rejected');
+            }
+            return array($lines, $literals);
+        }
+        $lines[] = $line;
+        if (preg_match('/\{([0-9]+)\}\r?\n$/D', $line, $match)) {
+            $remaining = (int) $match[1];
+            if ($remaining > 65536) {
+                throw new RuntimeException('imap_header_too_large');
+            }
+            $literal = '';
+            while ($remaining > 0) {
+                $chunk = fread($socket, $remaining);
+                if ($chunk === false || $chunk === '') {
+                    throw new RuntimeException('imap_literal');
+                }
+                $literal .= $chunk;
+                $remaining -= strlen($chunk);
+            }
+            $literals[] = $literal;
+        }
+    }
+    throw new RuntimeException('imap_response_limit');
+}
+
+function gsc_convida_reply_headers($raw) {
+    $fields = array();
+    $unfolded = preg_replace('/\r?\n[ \t]+/', ' ', $raw);
+    foreach (preg_split('/\r?\n/', $unfolded) as $line) {
+        if (preg_match('/^([a-z-]+):\s*(.*)$/i', $line, $entry)) {
+            $fields[strtolower($entry[1])] = trim($entry[2]);
+        }
+    }
+    return $fields;
+}
+
+function gsc_convida_reply_matches($header, $email, $subject) {
+    $auto = strtolower($header['auto-submitted'] ?? 'no');
+    $precedence = strtolower($header['precedence'] ?? '');
+    if ($auto !== 'no' || in_array($precedence, array('bulk', 'junk', 'list', 'auto_reply'), true)
+        || ! empty($header['x-autoreply']) || ! empty($header['x-autorespond'])) {
+        return false;
+    }
+    $from = trim($header['from'] ?? '');
+    if (preg_match('/<([^<>]+)>\s*$/', $from, $match)) {
+        $from = $match[1];
+    }
+    if (strtolower($from) !== strtolower($email)) {
+        return false;
+    }
+    $incoming = $header['subject'] ?? '';
+    if (function_exists('iconv_mime_decode')) {
+        $incoming = iconv_mime_decode($incoming, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: $incoming;
+    }
+    $normalized = preg_replace('/^(?:(?:re|res|aw)\s*:\s*)+/iu', '', trim($incoming), -1, $prefixes);
+    return ($prefixes || ! empty($header['in-reply-to'])) && trim($normalized) === trim($subject);
+}
+
+function gsc_convida_sync_replies() {
+    $lock = 'gsc_convida_reply_sync_lock';
+    $expiry = (int) get_option($lock);
+    if ($expiry && $expiry < time()) {
+        delete_option($lock);
+    }
+    if (! add_option($lock, time() + MINUTE_IN_SECONDS, '', false)) {
+        return;
+    }
+    $matched = 0;
+    $checked = 0;
+    $status = 'ok';
+    $socket = null;
+    try {
+        $host = gsc_integration('GSC_SMTP_HOST');
+        $user = gsc_integration('GSC_SMTP_USER');
+        $from = gsc_integration('GSC_SMTP_FROM');
+        if ($host !== 'mail.guiadesaocarlos.com.br' || strtolower($from) !== 'contato@guiadesaocarlos.com.br'
+            || strtolower($user) !== strtolower($from) || ! defined('GSC_SMTP_PASSWORD') || ! GSC_SMTP_PASSWORD) {
+            throw new RuntimeException('mailbox_unavailable');
+        }
+        $contacts = array();
+        foreach (gsc_convida_dispatch_rows() as $log) {
+            if (! in_array($log->status, array('smtp_accepted', 'transport_accepted'), true)
+                || (int) $log->created_at < time() - 90 * DAY_IN_SECONDS) {
+                continue;
+            }
+            $outcome = gsc_convida_contact_outcome($log);
+            $id = $outcome['id'];
+            if (! $id || ! is_email($outcome['email']) || $outcome['reply']) {
+                continue;
+            }
+            $email = strtolower($outcome['email']);
+            $contacts[$email][] = array($id, (int) $log->created_at, get_post_meta($id, '_gsc_convida_draft_subject', true));
+        }
+        if (! $contacts) {
+            return;
+        }
+        $socket = @stream_socket_client('tls://' . $host . ':993', $errno, $error, 4);
+        if (! is_resource($socket)) {
+            throw new RuntimeException('imap_connect');
+        }
+        stream_set_timeout($socket, 3);
+        if (! str_starts_with((string) fgets($socket, 8192), '* OK')) {
+            throw new RuntimeException('imap_greeting');
+        }
+        gsc_convida_imap_command($socket, 'LOGIN ' . gsc_convida_imap_quote($user) . ' ' . gsc_convida_imap_quote(GSC_SMTP_PASSWORD));
+        gsc_convida_imap_command($socket, 'EXAMINE INBOX');
+        $started = microtime(true);
+        foreach ($contacts as $email => $leads) {
+            if (microtime(true) - $started > 15) {
+                $status = 'partial';
+                break;
+            }
+            ++$checked;
+            $since = min(array_column($leads, 1)) - DAY_IN_SECONDS;
+            list($lines) = gsc_convida_imap_command($socket,
+                'UID SEARCH SINCE ' . gmdate('d-M-Y', $since) . ' HEADER FROM ' . gsc_convida_imap_quote($email));
+            $uids = array();
+            foreach ($lines as $line) {
+                if (preg_match('/^\* SEARCH(?:\s+([0-9 ]+))?\s*$/D', trim($line), $hits) && ! empty($hits[1])) {
+                    $uids = preg_split('/ +/', trim($hits[1]));
+                }
+            }
+            foreach (array_slice($uids, -20) as $uid) {
+                list($details, $headers) = gsc_convida_imap_command($socket, 'UID FETCH ' . (int) $uid
+                    . ' (INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT IN-REPLY-TO AUTO-SUBMITTED PRECEDENCE X-AUTOREPLY X-AUTORESPOND)])');
+                if (! $headers || ! preg_match('/INTERNALDATE "([^"]+)"/i', implode('', $details), $date)) {
+                    continue;
+                }
+                $received = strtotime($date[1]);
+                $fields = gsc_convida_reply_headers($headers[0]);
+                $matching = array_filter($leads, static function ($lead) use ($received, $fields, $email) {
+                    return $received >= $lead[1] && gsc_convida_reply_matches($fields, $email, $lead[2]);
+                });
+                if (count($matching) === 1) {
+                    $id = reset($matching)[0];
+                    if (add_post_meta($id, '_gsc_convida_auto_reply_at', $received, true)) {
+                        ++$matched;
+                    }
+                }
+            }
+        }
+    } catch (Throwable $error) {
+        $status = 'unavailable';
+    } finally {
+        if (is_resource($socket)) {
+            fclose($socket);
+        }
+        delete_option($lock);
+        update_option('gsc_convida_reply_sync_status', array(
+            'status' => $status, 'checked' => $checked, 'matched' => $matched, 'at' => time(),
+        ), false);
+    }
+}
+add_action('gsc_convida_reply_sync', 'gsc_convida_sync_replies');
+register_activation_hook(__FILE__, function () {
+    if (function_exists('gsc_integration') && gsc_integration('GSC_SMTP_HOST') === 'mail.guiadesaocarlos.com.br'
+        && ! wp_next_scheduled('gsc_convida_reply_sync')) {
+        wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', 'gsc_convida_reply_sync');
+    }
+});
+register_deactivation_hook(__FILE__, function () {
+    wp_clear_scheduled_hook('gsc_convida_reply_sync');
+});
+
+add_action('admin_post_gsc_convida_reply_sync', function () {
+    if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    check_admin_referer('gsc_convida_reply_sync');
+    gsc_convida_sync_replies();
+    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-reports'));
+    exit;
+});
