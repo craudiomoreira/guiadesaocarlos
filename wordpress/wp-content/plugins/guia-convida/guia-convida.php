@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.8
+ * Version: 0.3.9
  */
 
 defined('ABSPATH') || exit;
@@ -163,7 +163,9 @@ function gsc_convida_render_contact($post) {
     $name = $post->post_title;
     $invite = "Olá, equipe de {$name}!\n\nEncontramos seu negócio em uma consulta a cadastros públicos de empresas de São Carlos via CNPJá. O Guia São Carlos ajuda moradores a encontrar comércios e profissionais da cidade. Queremos convidar vocês a criar um perfil para mostrar o que fazem, onde atendem e como os clientes podem entrar em contato.\n\n[Cadastrar meu perfil]\n\nSe quiser ajuda, responda a este e-mail.\n\n[Assinatura]\n[Descadastro]";
     $website = "Olá, equipe de {$name}!\n\nAqui é [nome], do Guia São Carlos. Se vocês ainda não têm um site próprio, podemos criar uma página com seus serviços e contatos, ou um catálogo onde o cliente escolhe itens e envia o pedido por WhatsApp ou formulário. Vocês combinam o valor, o pagamento e a entrega diretamente com ele.\n\nO site reúne as informações que o cliente precisa e dá a vocês um endereço para compartilhar na bio, no Guia e no WhatsApp. Querem ver como isso ficaria para o negócio? Respondam a este e-mail e podemos preparar uma proposta.\n\n[Assinatura]\n[Descadastro]";
-    echo '<p>CNPJá · ' . esc_html(get_post_meta($post->ID, '_gsc_convida_cnpj', true)) . ' · ' . esc_html($email) . '</p>';
+    $origin = get_post_meta($post->ID, '_gsc_convida_origin', true) ?: 'CNPJá';
+    $cnpj = get_post_meta($post->ID, '_gsc_convida_cnpj', true);
+    echo '<p>' . esc_html($origin) . ($cnpj ? ' · ' . esc_html($cnpj) : '') . ' · ' . esc_html($email) . '</p>';
     echo '<p>' . esc_html(get_post_meta($post->ID, '_gsc_convida_activity', true)) . ' · ' . esc_html(get_post_meta($post->ID, '_gsc_convida_district', true)) . '</p>';
     echo '<p>Confirme o endereço, a elegibilidade do contato e os links antes do envio. Use a oferta do site após revisar se o negócio já tem um.</p>';
 
@@ -979,7 +981,8 @@ function gsc_convida_review_page() {
         $status = gsc_convida_email_blocked($email) ? 'Descadastrado' : ($confirmed ? 'Confirmado' : 'Pendente');
         $text_status = get_post_meta($id, '_gsc_convida_text_approved_at', true) ? 'Aprovado' : 'Em revisão';
         printf('<p><strong>E-mail:</strong> %s · %s <br><strong>Texto:</strong> %s</p>', esc_html($email), esc_html($status), esc_html($text_status));
-        echo '<p><strong>Origem do endereço:</strong> CNPJá</p>';
+        $origin = get_post_meta($id, '_gsc_convida_origin', true) ?: 'CNPJá';
+        echo '<p><strong>Origem do endereço:</strong> ' . esc_html($origin) . '</p>';
         if (is_array($note) && ! empty($note['summary'])) {
             echo '<p>' . esc_html($note['summary']) . '</p>';
             foreach (($note['sources'] ?? array()) as $source) {
