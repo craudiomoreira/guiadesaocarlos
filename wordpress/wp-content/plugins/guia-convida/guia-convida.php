@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.3.13
+ * Version: 0.4.0
  */
 
 defined('ABSPATH') || exit;
@@ -1458,3 +1458,5 @@ add_action('admin_post_gsc_convida_reply_sync', function () {
     wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-reports'));
     exit;
 });
+
+require_once __DIR__ . '/insights.php';

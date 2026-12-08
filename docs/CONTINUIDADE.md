@@ -161,3 +161,9 @@ Relatório 0.3.11 publicado em 08/12/2026. Etapa de ficha renomeada para Em tria
 Resumo do relatório 0.3.12 publicado em 08/12/2026. Removida apenas a linha Em triagem do resumo, mantendo E-mails não confirmados e a etapa nas fichas. Lint, hash remoto e coleta desligada conferidos. Recibo privado .local/convida-summary-20261208.json.
 
 Resumo do relatório 0.3.13 publicado em 08/12/2026. O contador histórico passou a se chamar Convites enviados. A linha redundante Enviado foi retirada apenas do resumo. Lint, arquivo remoto e coleta desligada conferidos. Recibo privado .local/convida-summary-sent-20261208.json.
+
+## Visão geral e ofertas de site (08/12/2026)
+
+Guia Convida 0.4.0 em produção. Dashboard privado com indicadores, gráfico diário de convites aceitos e barras de acompanhamento, presença online e ofertas. Tela Ofertas de site e edição na ficha para formato, assunto, texto e andamento da proposta. Prévia local conferida em desktop e largura de celular, e duas telas conferidas no site por consulta autenticada e bloqueio de acesso de visitante.
+
+Foram verificadas as 28 fichas com convite aceito. 21 têm site próprio identificado. Sete ficaram com site não localizado e oferta pronta: cinco catálogos com orçamento e dois sites institucionais. As 39 fichas sem e-mail confirmado ficaram fora dessa pesquisa de segunda oferta. Nenhuma oferta enviada, nenhum lote criado e coleta desligada, com leitura de respostas mantida. Backups DPAPI e recibo privado .local/convida-dashboard-sites-20261208.json.
