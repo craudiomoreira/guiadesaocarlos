@@ -2,13 +2,36 @@
 defined('ABSPATH') || exit;
 
 add_action('admin_menu', static function () {
-    $parent = 'edit.php?post_type=gsc_lead';
-    add_submenu_page($parent, 'Visão geral', 'Visão geral', 'manage_options', 'gsc-convida-overview', 'gsc_convida_overview');
+    $parent = 'gsc-convida-overview';
+    add_menu_page('Guia Convida', 'Guia Convida', 'manage_options', $parent, 'gsc_convida_overview', 'dashicons-megaphone');
+    add_submenu_page($parent, 'Visão geral', 'Visão geral', 'manage_options', $parent, 'gsc_convida_overview');
+}, 5);
+
+add_action('admin_menu', static function () {
+    $parent = 'gsc-convida-overview';
     add_submenu_page($parent, 'Ofertas de site', 'Ofertas de site', 'manage_options', 'gsc-convida-sites', 'gsc_convida_site_offers');
+    add_submenu_page($parent, 'Relatório de ofertas', 'Relatório de ofertas', 'manage_options',
+        'gsc-convida-site-report', 'gsc_convida_offer_report');
 }, 11);
 
+add_action('admin_init', static function () {
+    global $pagenow;
+    if ($pagenow !== 'edit.php' || ($_GET['post_type'] ?? '') !== 'gsc_lead'
+        || ! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+        return;
+    }
+    if (in_array($_GET['page'] ?? '', array('gsc-convida-overview', 'gsc-convida-sites',
+        'gsc-convida-site-report', 'gsc-convida-reports', 'gsc-convida-invites',
+        'gsc-convida-import', 'gsc-convida-review'), true)) {
+        $query = wp_unslash($_GET);
+        unset($query['post_type']);
+        wp_safe_redirect(admin_url('admin.php?' . http_build_query($query)));
+        exit;
+    }
+});
+
 function gsc_convida_insights_url($page) {
-    return admin_url('edit.php?post_type=gsc_lead&page=' . $page);
+    return admin_url('admin.php?page=' . $page);
 }
 
 function gsc_convida_site_review($id) {
@@ -154,7 +177,7 @@ function gsc_convida_site_offers() {
     $posts = get_posts(array('post_type' => 'gsc_lead', 'post_status' => 'private', 'numberposts' => -1,
         'meta_key' => '_gsc_convida_site_offer'));
     gsc_convida_insights_header('Ofertas de site', 'Rascunhos para os negócios em que ainda não localizamos um site próprio.',
-        array('gsc-convida-overview'=>'Visão geral','gsc-convida-reports'=>'Relatório por contato'));
+        array('gsc-convida-overview'=>'Visão geral','gsc-convida-site-report'=>'Relatório de ofertas'));
     if (! $posts) {
         echo '<p class="gsc-insights__empty">Nenhuma oferta preparada.</p></div>';
         return;
@@ -308,8 +331,130 @@ function gsc_convida_send_site_offer($id) {
         $current['delivery'] = $result;
         if ($result !== 'failed') {
             $current['sent_at'] = time();
+            $current['sent_subject'] = $offer['subject'];
         }
         update_post_meta($id, '_gsc_convida_site_offer', wp_slash($current));
     }
     return $result;
 }
+
+
+function gsc_convida_offer_outcome($log) {
+    $id = (int) $log->contact_id;
+    $post = get_post($id);
+    $contact = $post && $post->post_type === 'gsc_lead';
+    $email = $contact ? get_post_meta($id, '_gsc_convida_email', true) : '';
+    $matches = is_email($email) && hash_equals($log->email_hash, hash_hmac('sha256', strtolower($email), wp_salt('auth')));
+    $offer = $contact ? gsc_convida_site_offer($id) : array();
+    return array(
+        'id' => $contact ? $id : 0, 'name' => $contact ? $post->post_title : 'Ficha indisponível',
+        'email' => $matches ? $email : '', 'subject' => $offer['sent_subject'] ?? $offer['subject'] ?? '',
+        'reply_at' => $contact ? (int) get_post_meta($id, '_gsc_convida_offer_reply_at', true) : 0,
+        'proposal_at' => (int) ($offer['proposal_at'] ?? 0), 'state' => $offer['state'] ?? '',
+    );
+}
+
+function gsc_convida_reply_targets() {
+    $contacts = array();
+    $earliest = time() - 90 * DAY_IN_SECONDS;
+    foreach (array('convida', 'convida_site') as $kind) {
+        $site = $kind === 'convida_site';
+        for ($page = 1; ; ++$page) {
+            $rows = gsc_convida_dispatch_rows($page, $kind);
+            foreach (array_slice($rows, 0, 50) as $log) {
+                if (! in_array($log->status, array('smtp_accepted', 'transport_accepted'), true)
+                    || (int) $log->created_at < $earliest) {
+                    continue;
+                }
+                $contact = $site ? gsc_convida_offer_outcome($log) : gsc_convida_contact_outcome($log);
+                $id = $contact['id'];
+                if (! $id || ! is_email($contact['email']) || ($site ? $contact['reply_at'] : $contact['reply'])) {
+                    continue;
+                }
+                $subject = $site ? $contact['subject'] : get_post_meta($id, '_gsc_convida_draft_subject', true);
+                if ($subject !== '') {
+                    $email = strtolower($contact['email']);
+                    $contacts[$email][] = array($id, (int) $log->created_at, $subject,
+                        $site ? '_gsc_convida_offer_reply_at' : '_gsc_convida_auto_reply_at');
+                }
+            }
+            if (count($rows) < 51 || (int) end($rows)->created_at < $earliest) {
+                break;
+            }
+        }
+    }
+    return $contacts;
+}
+
+function gsc_convida_offer_report() {
+    if (! current_user_can('manage_options')) {
+        wp_die('Acesso restrito.');
+    }
+    $page = max(1, absint($_GET['offer_page'] ?? 1));
+    $rows = gsc_convida_dispatch_rows($page, 'convida_site');
+    $base = gsc_convida_insights_url('gsc-convida-site-report');
+    gsc_convida_insights_header('Relatório de ofertas de site', 'Acompanhe envios, respostas e pedidos de orçamento.',
+        array('gsc-convida-overview'=>'Visão geral','gsc-convida-sites'=>'Ofertas de site','gsc-convida-reports'=>'Relatório de convites'));
+    echo '<div class="gsc-insights__box gsc-insights__rows"><p>As respostas entram pela leitura da caixa do Guia. Quando uma resposta pede orçamento, registre o pedido na linha do contato.</p>';
+    $sync = get_option('gsc_convida_reply_sync_status');
+    if (is_array($sync) && ! empty($sync['at'])) {
+        echo '<p>Última consulta à caixa em ' . esc_html(wp_date('d/m/Y H:i', $sync['at'])) . '.</p>';
+    }
+    if (! $rows) {
+        echo '<p class="gsc-insights__empty">Nenhuma oferta enviada até agora.</p></div></div>';
+        return;
+    }
+    $statuses = array('smtp_accepted'=>'Aceito pelo SMTP','transport_accepted'=>'Aceito pelo transporte',
+        'failed'=>'Falha no envio','processing'=>'Processamento sem resultado');
+    echo '<table class="widefat striped"><thead><tr><th>Contato</th><th>Destinatário</th><th>Envio</th><th>Resposta</th><th>Pedido de orçamento</th></tr></thead><tbody>';
+    foreach (array_slice($rows, 0, 50) as $log) {
+        $entry = gsc_convida_offer_outcome($log);
+        $id = $entry['id'];
+        $link = $id ? get_edit_post_link($id, 'raw') : '';
+        $name = esc_html($entry['name']);
+        if ($link) {
+            $name = '<a href="' . esc_url($link) . '">' . $name . '</a>';
+        }
+        $reply = $entry['reply_at'] ? wp_date('d/m/Y H:i', $entry['reply_at']) : 'Sem resposta identificada';
+        $proposal = $entry['proposal_at'] ? wp_date('d/m/Y H:i', $entry['proposal_at'])
+            : (in_array($entry['state'], array('proposal', 'contracted'), true) ? 'Registrado na ficha' : 'Sem pedido registrado');
+        printf('<tr><td>%s</td><td>%s</td><td>%s<br>%s</td><td>%s</td><td>%s',
+            $name, esc_html($entry['email'] ?: 'Endereço original indisponível'),
+            esc_html($statuses[$log->status] ?? 'Sem resultado'), esc_html(wp_date('d/m/Y H:i', (int) $log->updated_at)),
+            esc_html($reply), esc_html($proposal));
+        if ($id && $proposal === 'Sem pedido registrado' && in_array($log->status, array('smtp_accepted', 'transport_accepted'), true)) {
+            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+            echo '<input type="hidden" name="action" value="gsc_convida_mark_proposal"><input type="hidden" name="lead" value="' . esc_attr((string) $id) . '">';
+            wp_nonce_field('gsc_convida_mark_proposal_' . $id);
+            echo '<button class="button button-small" type="submit">Registrar pedido</button></form>';
+        }
+        echo '</td></tr>';
+    }
+    echo '</tbody></table>';
+    if ($page > 1) {
+        echo '<p><a href="' . esc_url(add_query_arg('offer_page', $page - 1, $base)) . '">Página anterior</a></p>';
+    }
+    if (count($rows) > 50) {
+        echo '<p><a href="' . esc_url(add_query_arg('offer_page', $page + 1, $base)) . '">Próxima página</a></p>';
+    }
+    echo '</div></div>';
+}
+
+add_action('admin_post_gsc_convida_mark_proposal', static function () {
+    if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    $id = isset($_POST['lead']) && is_string($_POST['lead']) ? absint($_POST['lead']) : 0;
+    check_admin_referer('gsc_convida_mark_proposal_' . $id);
+    $offer = gsc_convida_site_offer($id);
+    if (get_post_type($id) === 'gsc_lead' && get_post_status($id) === 'private'
+        && ! empty($offer['sent_at']) && empty($offer['proposal_at'])) {
+        $offer['proposal_at'] = time();
+        if (! in_array($offer['state'], array('contracted', 'closed'), true)) {
+            $offer['state'] = 'proposal';
+        }
+        update_post_meta($id, '_gsc_convida_site_offer', wp_slash($offer));
+    }
+    wp_safe_redirect(gsc_convida_insights_url('gsc-convida-site-report'));
+    exit;
+});

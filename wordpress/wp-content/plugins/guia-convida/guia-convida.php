@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.4.1
+ * Version: 0.4.2
  */
 
 defined('ABSPATH') || exit;
@@ -12,6 +12,8 @@ function gsc_convida_register() {
         'label' => 'Guia Convida',
         'public' => false,
         'show_ui' => true,
+        'show_in_menu' => 'gsc-convida-overview',
+        'labels' => array('all_items' => 'Contatos'),
         'capability_type' => 'post',
         'capabilities' => array(
             'edit_post' => 'manage_options', 'read_post' => 'manage_options',
@@ -135,7 +137,7 @@ register_deactivation_hook(__FILE__, function () {
 });
 
 add_action('admin_menu', function () {
-    add_submenu_page('edit.php?post_type=gsc_lead', 'Importação', 'Importação', 'manage_options', 'gsc-convida-import', function () {
+    add_submenu_page('gsc-convida-overview', 'Importação', 'Importação', 'manage_options', 'gsc-convida-import', function () {
         if (! current_user_can('manage_options')) {
             wp_die('Acesso restrito.');
         }
@@ -145,11 +147,14 @@ add_action('admin_menu', function () {
         }
         echo '<div class="wrap"><h1>Importação do Guia Convida</h1>';
         echo '<p>Fonte: CNPJá. São Carlos, padarias e instalações elétricas. Até 50 resultados por rodada.</p>';
-        echo '<p>Configure a constante GSC_CNPJA_KEY no wp-config.php. A coleta automática fica desligada por padrão.</p>';
+        echo '<p>Esta importação manual usa os dados do CNPJá. O e-mail cadastral precisa de verificação antes de entrar na fila.</p>';
+        if (! defined('GSC_CNPJA_KEY') || ! GSC_CNPJA_KEY) {
+            echo '<p><strong>Importação indisponível:</strong> a chave do CNPJá ainda não foi configurada neste ambiente.</p>';
+        }
         echo '<p>Última importação: ' . esc_html(get_option('gsc_convida_last', 'Aguardando primeira execução.')) . '</p>';
         echo '<form method="post">';
         wp_nonce_field('gsc_convida_import');
-        submit_button('Buscar contatos agora', 'primary', 'gsc_convida_run');
+        submit_button('Importar do CNPJá', 'primary', 'gsc_convida_run', true, (! defined('GSC_CNPJA_KEY') || ! GSC_CNPJA_KEY) ? array('disabled' => 'disabled') : array());
         echo '</form></div>';
     });
 });
@@ -434,8 +439,7 @@ function gsc_convida_panel($report) {
 }
 
 add_action('admin_menu', function () {
-    $parent = 'edit.php?post_type=gsc_lead';
-    add_submenu_page($parent, 'Contatos', 'Contatos', 'manage_options', $parent);
+    $parent = 'gsc-convida-overview';
     add_submenu_page($parent, 'Convites', 'Convites', 'manage_options', 'gsc-convida-invites', function () {
         gsc_convida_panel(false);
     });
@@ -757,7 +761,7 @@ add_action('admin_post_gsc_convida_send_one', function () {
     check_admin_referer('gsc_convida_send_one_' . $id);
     $result = ($_POST['confirm_send'] ?? '') === '1' ? gsc_convida_send_invite($id) : 'ineligible';
     set_transient('gsc_convida_dispatch_' . get_current_user_id(), $result, MINUTE_IN_SECONDS);
-    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
+    wp_safe_redirect(admin_url('admin.php?page=gsc-convida-invites'));
     exit;
 });
 
@@ -903,7 +907,7 @@ add_action('admin_post_gsc_convida_send_selected', function () {
     if ($notice === 'batch_queued') {
         spawn_cron();
     }
-    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=' . ($site ? 'gsc-convida-sites' : 'gsc-convida-invites')));
+    wp_safe_redirect(admin_url('admin.php?page=' . ($site ? 'gsc-convida-sites' : 'gsc-convida-invites')));
     exit;
 });
 
@@ -935,7 +939,7 @@ function gsc_convida_delivery_notice($kind = 'invite') {
 
 
 add_action('admin_menu', function () {
-    add_submenu_page('edit.php?post_type=gsc_lead', 'Revisão de convites', 'Revisar textos', 'manage_options',
+    add_submenu_page('gsc-convida-overview', 'Revisão de convites', 'Revisar textos', 'manage_options',
         'gsc-convida-review', 'gsc_convida_review_page');
 }, 12);
 
@@ -949,7 +953,7 @@ function gsc_convida_review_page() {
     if (! current_user_can('manage_options')) {
         wp_die('Acesso restrito.', '', array('response' => 403));
     }
-    $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review');
+    $base = admin_url('admin.php?page=gsc-convida-review');
     $key = 'gsc_convida_review_notice_' . get_current_user_id();
     $notice = get_transient($key);
     if ($notice) {
@@ -1070,7 +1074,7 @@ add_action('admin_post_gsc_convida_approve_selected', function () {
         }
     }
     set_transient('gsc_convida_review_notice_' . get_current_user_id(), array($updated, count($rows) - $updated), MINUTE_IN_SECONDS);
-    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review'));
+    wp_safe_redirect(admin_url('admin.php?page=gsc-convida-review'));
     exit;
 });
 
@@ -1122,7 +1126,7 @@ function gsc_convida_release_panel($contacts) {
     }
     echo '</tbody></table><p><button type="submit" class="button button-primary">Liberar selecionados para envio individual</button></p></form>';
     if ($pages > 1) {
-        $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites');
+        $base = admin_url('admin.php?page=gsc-convida-invites');
         echo wp_kses_post(paginate_links(array('base' => add_query_arg('release_page', '%#%', $base),
             'format' => '', 'current' => $page, 'total' => $pages)));
     }
@@ -1171,19 +1175,19 @@ add_action('admin_post_gsc_convida_release_selected', function () {
         }
     }
     set_transient('gsc_convida_release_' . get_current_user_id(), array($released, count($rows) - $released), MINUTE_IN_SECONDS);
-    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-invites'));
+    wp_safe_redirect(admin_url('admin.php?page=gsc-convida-invites'));
     exit;
 });
 
 
-function gsc_convida_dispatch_rows($page = 1) {
+function gsc_convida_dispatch_rows($page = 1, $kind = 'convida') {
     global $wpdb;
     if (! function_exists('gsc_mail_table')) {
         return array();
     }
     return $wpdb->get_results($wpdb->prepare(
         'SELECT contact_id, email_hash, created_at, updated_at, status FROM %i WHERE kind = %s ORDER BY id DESC LIMIT 51 OFFSET %d',
-        gsc_mail_table('mail_log'), 'convida', (max(1, $page) - 1) * 50
+        gsc_mail_table('mail_log'), $kind === 'convida_site' ? 'convida_site' : 'convida', (max(1, $page) - 1) * 50
     ));
 }
 
@@ -1261,7 +1265,7 @@ function gsc_convida_render_dispatch_report() {
             esc_html($outcome['registration'] ?: 'Sem cadastro identificado'));
     }
     echo '</tbody></table>';
-    $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-reports');
+    $base = admin_url('admin.php?page=gsc-convida-reports');
     if ($page > 1) {
         echo '<p><a href="' . esc_url(add_query_arg('dispatch_page', $page - 1, $base)) . '">Página anterior</a></p>';
     }
@@ -1374,20 +1378,7 @@ function gsc_convida_sync_replies() {
             || strtolower($user) !== strtolower($from) || ! defined('GSC_SMTP_PASSWORD') || ! GSC_SMTP_PASSWORD) {
             throw new RuntimeException('mailbox_unavailable');
         }
-        $contacts = array();
-        foreach (gsc_convida_dispatch_rows() as $log) {
-            if (! in_array($log->status, array('smtp_accepted', 'transport_accepted'), true)
-                || (int) $log->created_at < time() - 90 * DAY_IN_SECONDS) {
-                continue;
-            }
-            $outcome = gsc_convida_contact_outcome($log);
-            $id = $outcome['id'];
-            if (! $id || ! is_email($outcome['email']) || $outcome['reply']) {
-                continue;
-            }
-            $email = strtolower($outcome['email']);
-            $contacts[$email][] = array($id, (int) $log->created_at, get_post_meta($id, '_gsc_convida_draft_subject', true));
-        }
+        $contacts = gsc_convida_reply_targets();
         if (! $contacts) {
             return;
         }
@@ -1429,8 +1420,8 @@ function gsc_convida_sync_replies() {
                     return $received >= $lead[1] && gsc_convida_reply_matches($fields, $email, $lead[2]);
                 });
                 if (count($matching) === 1) {
-                    $id = reset($matching)[0];
-                    if (add_post_meta($id, '_gsc_convida_auto_reply_at', $received, true)) {
+                    list($id, , , $reply_key) = reset($matching);
+                    if (add_post_meta($id, $reply_key, $received, true)) {
                         ++$matched;
                     }
                 }
@@ -1465,7 +1456,7 @@ add_action('admin_post_gsc_convida_reply_sync', function () {
     }
     check_admin_referer('gsc_convida_reply_sync');
     gsc_convida_sync_replies();
-    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-reports'));
+    wp_safe_redirect(admin_url('admin.php?page=gsc-convida-reports'));
     exit;
 });
 
