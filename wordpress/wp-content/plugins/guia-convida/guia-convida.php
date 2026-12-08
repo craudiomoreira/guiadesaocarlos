@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia Convida
  * Description: Piloto de prospecção local do Guia de São Carlos.
- * Version: 0.2.8
+ * Version: 0.3.0
  */
 
 defined('ABSPATH') || exit;
@@ -166,6 +166,16 @@ function gsc_convida_render_contact($post) {
     echo '<p>CNPJá · ' . esc_html(get_post_meta($post->ID, '_gsc_convida_cnpj', true)) . ' · ' . esc_html($email) . '</p>';
     echo '<p>' . esc_html(get_post_meta($post->ID, '_gsc_convida_activity', true)) . ' · ' . esc_html(get_post_meta($post->ID, '_gsc_convida_district', true)) . '</p>';
     echo '<p>Confirme o endereço, a elegibilidade do contato e os links antes do envio. Use a oferta do site após revisar se o negócio já tem um.</p>';
+
+    $contact_review = get_post_meta($post->ID, '_gsc_convida_contact_review', true);
+    if (is_array($contact_review) && ! empty($contact_review['summary'])) {
+        echo '<h3>Verificação do canal de contato</h3>';
+        echo '<p>' . esc_html($contact_review['summary']) . '</p>';
+        foreach (($contact_review['sources'] ?? array()) as $source) {
+            echo '<p><a target="_blank" rel="noopener noreferrer" href="' . esc_url($source[1]) . '">' . esc_html($source[0]) . '</a></p>';
+        }
+    }
+
     $subject = get_post_meta($post->ID, '_gsc_convida_draft_subject', true);
     $saved_invite = get_post_meta($post->ID, '_gsc_convida_draft_body', true);
     $invite = $saved_invite ?: $invite;
@@ -731,3 +741,87 @@ function gsc_convida_delivery_notice() {
     );
     echo '<p class="notice notice-info">' . esc_html($messages[$result] ?? $messages['unavailable']) . '</p>';
 }
+
+
+add_action('admin_menu', function () {
+    add_submenu_page('edit.php?post_type=gsc_lead', 'Revisão de convites', 'Revisar textos', 'manage_options',
+        'gsc-convida-review', 'gsc_convida_review_page');
+}, 12);
+
+function gsc_convida_review_digest($id) {
+    return hash('sha256', get_post_meta($id, '_gsc_convida_draft_subject', true) . "\n"
+        . get_post_meta($id, '_gsc_convida_draft_body', true));
+}
+
+function gsc_convida_review_page() {
+    if (! current_user_can('manage_options')) {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    $base = admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review');
+    $key = 'gsc_convida_review_notice_' . get_current_user_id();
+    $notice = get_transient($key);
+    if ($notice) {
+        delete_transient($key);
+    }
+    $page = max(1, absint($_GET['review_page'] ?? 1));
+    $query = new WP_Query(array('post_type' => 'gsc_lead', 'post_status' => 'private',
+        'posts_per_page' => 20, 'paged' => $page, 'meta_query' => gsc_convida_pending_text_meta_query()));
+    echo '<div class="wrap"><h1>Revisar textos dos convites</h1>';
+    if ($notice) {
+        printf('<p class="notice notice-info">%d texto(s) aprovado(s). %d seleção(ões) não aprovada(s).</p>', $notice[0], $notice[1]);
+    }
+    echo '<p>Abra as prévias e marque os textos que deseja aprovar. Confirmar um texto aqui não altera o e-mail nem envia o convite.</p>';
+    if (! $query->posts) {
+        echo '<p>Nenhum texto aguardando revisão nesta página.</p></div>';
+        return;
+    }
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="gsc_convida_approve_selected">';
+    wp_nonce_field('gsc_convida_approve_selected');
+    echo '<p><button class="button button-primary" type="submit">Aprovar textos selecionados</button></p>';
+    foreach ($query->posts as $post) {
+        $id = $post->ID;
+        $subject = get_post_meta($id, '_gsc_convida_draft_subject', true);
+        $body = get_post_meta($id, '_gsc_convida_draft_body', true);
+        $note = get_post_meta($id, '_gsc_convida_contact_review', true);
+        printf('<section style="background:#fff;border:1px solid #ccd0d4;margin:12px 0;padding:14px"><label><input type="checkbox" name="gsc_texts[%d]" value="%s"> <strong>%s</strong></label>',
+            $id, esc_attr(gsc_convida_review_digest($id)), esc_html($post->post_title));
+        printf('<p>%s · <a href="%s">Editar ficha</a></p>', esc_html($subject), esc_url(get_edit_post_link($id, 'raw')));
+        if (is_array($note) && ! empty($note['summary'])) {
+            echo '<p>' . esc_html($note['summary']) . '</p>';
+        }
+        echo '<details><summary>Ver prévia HTML</summary><iframe loading="lazy" title="' . esc_attr($subject)
+            . '" sandbox="allow-popups allow-popups-to-escape-sandbox" style="display:block;width:100%;height:650px;border:0;max-width:720px" srcdoc="'
+            . esc_attr(gsc_convida_invite_preview($body)) . '"></iframe></details></section>';
+    }
+    echo '<p><button class="button button-primary" type="submit">Aprovar textos selecionados</button></p></form>';
+    if ($query->max_num_pages > 1) {
+        echo wp_kses_post(paginate_links(array('base' => add_query_arg('review_page', '%#%', $base),
+            'format' => '', 'current' => $page, 'total' => $query->max_num_pages)));
+    }
+    echo '</div>';
+}
+
+add_action('admin_post_gsc_convida_approve_selected', function () {
+    if (! current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_die('Acesso restrito.', '', array('response' => 403));
+    }
+    check_admin_referer('gsc_convida_approve_selected');
+    $rows = isset($_POST['gsc_texts']) && is_array($_POST['gsc_texts']) ? array_slice($_POST['gsc_texts'], 0, 20, true) : array();
+    $approved = 0;
+    foreach ($rows as $id => $digest) {
+        $id = absint($id);
+        if (! is_string($digest) || get_post_type($id) !== 'gsc_lead' || get_post_status($id) !== 'private'
+            || ! get_post_meta($id, '_gsc_convida_draft_subject', true) || ! get_post_meta($id, '_gsc_convida_draft_body', true)
+            || get_post_meta($id, '_gsc_convida_text_approved_at', true)
+            || ! hash_equals(gsc_convida_review_digest($id), $digest)) {
+            continue;
+        }
+        if (add_post_meta($id, '_gsc_convida_text_approved_at', time(), true)) {
+            ++$approved;
+        }
+    }
+    set_transient('gsc_convida_review_notice_' . get_current_user_id(), array($approved, count($rows) - $approved), MINUTE_IN_SECONDS);
+    wp_safe_redirect(admin_url('edit.php?post_type=gsc_lead&page=gsc-convida-review'));
+    exit;
+});
