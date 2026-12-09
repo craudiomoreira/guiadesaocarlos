@@ -173,3 +173,9 @@ Envio de ofertas 0.4.1 publicado em 08/12/2026. Ofertas de site aceita seleção
 Guia Convida 0.4.2 em produção. O menu principal abre a Visão geral e Contatos permanece acessível no submenu. Links administrativos antigos são redirecionados. O Relatório de ofertas separa registros de envio e respostas dos convites, com ação manual para registrar pedidos de orçamento. A importação manual informa que a chave do CNPJá não está configurada neste ambiente.
 
 Lint dos dois arquivos e consulta autenticada em produção conferidos. A consulta encontrou sete registros de ofertas e 28 registros de convites, com coleta automática e fila de disparo ausentes no cron e leitura de respostas agendada. Nenhuma mensagem foi disparada durante a atualização. Recibo privado .local/convida-offer-report-20261208.json.
+
+## Importação manual do CNPJá em produção (09/12/2026)
+
+A chave foi validada com uma consulta limitada a um registro à API (HTTP 200) e configurada no `wp-config.php` de produção. O backup anterior foi criptografado com DPAPI e testado. A gravação foi conferida por SHA-256. O arquivo principal do Guia Convida 0.4.2 em produção corresponde ao Git e a chave satisfaz a condição que habilita o botão em Guia Convida → Importação. Conferência no painel autenticado confirmou o botão Importar do CNPJá habilitado. O texto de última importação ainda exibia o aviso da tentativa anterior, feita antes da configuração da chave.
+
+A página inicial retornou HTTP 200. A coleta semanal continua desativada e a leitura de respostas segue agendada. Nenhuma rodada de importação foi executada. Recibo privado em `.local/cnpja-manual-production-20261209.json`.
