@@ -179,3 +179,11 @@ Lint dos dois arquivos e consulta autenticada em produção conferidos. A consul
 A chave foi validada com uma consulta limitada a um registro à API (HTTP 200) e configurada no `wp-config.php` de produção. O backup anterior foi criptografado com DPAPI e testado. A gravação foi conferida por SHA-256. O arquivo principal do Guia Convida 0.4.2 em produção corresponde ao Git e a chave satisfaz a condição que habilita o botão em Guia Convida → Importação. Conferência no painel autenticado confirmou o botão Importar do CNPJá habilitado. O texto de última importação ainda exibia o aviso da tentativa anterior, feita antes da configuração da chave.
 
 A página inicial retornou HTTP 200. A coleta semanal continua desativada e a leitura de respostas segue agendada. Nenhuma rodada de importação foi executada. Recibo privado em `.local/cnpja-manual-production-20261209.json`.
+
+## Atalhos de datas do banner Premium (09/12/2026)
+
+Destaques Premium 1.0.3 enviado à main e publicado no WordPress na revisão `0443f5ed1451bf696ff46eb3d987aea2563dc5ff`. Foram atualizados somente `assets/admin.js` e `guia-sc-premium.php` do plugin. Sintaxe JavaScript, lint PHP, dois backups DPAPI recuperáveis, hashes remotos, home e endpoint de banners HTTP 200 foram conferidos. Recibo privado em `.local/premium-date-shortcuts-20261209.json`.
+
+No painel autenticado, cada teste partiu dos dois campos vazios. Primeiro dia em 09/12/2026 e últimos dias em 08/01/2027, 08/02/2027 e 08/03/2027 para 1, 2 e 3 meses, respectivamente. A data inicial definida manualmente e os limites de mês e ano bissexto foram conferidos no teste local.
+
+O banner de teste GGX Engenharia, ID 293, foi salvo e conferido como rascunho com negócio vinculado, título, convite, botão, capa já cadastrada e período de 09/12/2026 a 08/01/2027. O banner anterior, ID 292, estava publicado com campos vazios. Próximo passo, se o usuário solicitar colocar o banner no ar, revisar o rascunho e publicar a campanha.
