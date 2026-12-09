@@ -178,7 +178,7 @@
   },
   "plugins/guia-sc-premium": {
     "package": "plugins-guia-sc-premium.zip",
-    "sha256": "8f6d29acdf49104382c5e14d923cc97b31e1cf6c71425136437e034f89160047",
+    "sha256": "a633ba7150fc284f8f6e6373a16c466fd283c74539440d8ddad546169629394a",
     "files": [
       {
         "path": "plugins/guia-sc-premium/admin.php",
@@ -192,8 +192,8 @@
       },
       {
         "path": "plugins/guia-sc-premium/assets/admin.js",
-        "sha256": "26391fadbb443b2ae5b4e7b50dcd1d16320995622dac2ed3eb8ac05087c9ee1e",
-        "size": 4089
+        "sha256": "471ae8e93720265f793c4ece368d267c70753a4967d5cd359fd4ad464edff296",
+        "size": 4453
       },
       {
         "path": "plugins/guia-sc-premium/assets/premium.css",
@@ -207,7 +207,7 @@
       },
       {
         "path": "plugins/guia-sc-premium/guia-sc-premium.php",
-        "sha256": "99536b23ecbe9cebf651a5b451d0b349d30f422aae259cfa6b85c6a8b7778076",
+        "sha256": "2d7b1be3b9ed93f63978e5f2ac9e9ae86780f418610e329caaf57e923e1b8215",
         "size": 9033
       }
     ]

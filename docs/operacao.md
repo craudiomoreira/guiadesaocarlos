@@ -12,7 +12,7 @@
 
 ## Destaques Premium na página inicial
 
-- Em **Destaques Premium → Novo banner**, selecione um negócio publicado e preencha título, convite, datas e foto. Escolha **1 mês**, **2 meses** ou **3 meses** para preencher o último dia a partir da data inicial. Você também pode informar as datas diretamente.
+- Em **Destaques Premium → Novo banner**, selecione um negócio publicado e preencha título, convite, datas e foto. Escolha **1 mês**, **2 meses** ou **3 meses** para calcular o último dia. Se o primeiro dia estiver em branco, o atalho preenche a data de hoje em São Carlos. Você também pode informar as datas diretamente.
 - Publique o banner para ativar o agendamento. A exibição encerra à meia-noite após o último dia, no horário de São Carlos. Para interromper antes, volte o banner para rascunho.
 - Em **Destaques Premium → Ordenar banners**, arraste pelas alças ou use as setas e clique em **Salvar ordem**. A página inicial mostra apenas os banners no período marcado. Os períodos da vitrine são programados no painel.
 - A cada nova abertura da página inicial, o próximo banner ativo começa o rodízio. A sequência dos demais segue a ordem definida no painel. A atualização das datas com a página aberta mantém o banner atual enquanto ele estiver ativo.

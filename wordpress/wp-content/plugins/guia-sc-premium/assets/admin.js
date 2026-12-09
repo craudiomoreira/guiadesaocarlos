@@ -3,11 +3,19 @@
     if (!editor) return;
     const start = editor.querySelector('[name="gsc_premium[start]"]');
     const end = editor.querySelector('[name="gsc_premium[last_day]"]');
+    const localDate = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
     for (const button of editor.querySelectorAll('[data-gsc-months]')) {
         button.addEventListener('click', () => {
             if (!start.value) {
-                start.focus();
-                return;
+                const parts = Object.fromEntries(
+                    localDate.formatToParts(new Date()).map(({ type, value }) => [type, value])
+                );
+                start.value = `${parts.year}-${parts.month}-${parts.day}`;
             }
             const [year, month, day] = start.value.split('-').map(Number);
             const target = month - 1 + Number(button.dataset.gscMonths);
