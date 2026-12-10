@@ -6,6 +6,109 @@ add_filter('use_block_editor_for_post_type', static function (bool $use, string 
     return $type === GSC_BUSINESS ? false : $use;
 }, 10, 2);
 
+add_action('admin_menu', static function (): void {
+    if (!current_user_can('moderate_gsc_directory')) {
+        return;
+    }
+    $parent = 'edit.php?post_type=' . GSC_BUSINESS;
+    remove_submenu_page($parent, $parent);
+    add_submenu_page($parent, 'Fila de aprovação', 'Fila de aprovação', 'moderate_gsc_directory', $parent . '&post_status=pending', '', 0);
+    add_submenu_page($parent, 'Negócios publicados', 'Publicados', 'moderate_gsc_directory', $parent . '&post_status=publish', '', 1);
+}, 20);
+
+function gsc_business_moderation_screen(): bool {
+    return get_current_screen()?->id === 'edit-' . GSC_BUSINESS && current_user_can('moderate_gsc_directory');
+}
+
+add_action('load-edit.php', static function (): void {
+    if (!gsc_business_moderation_screen() || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+        return;
+    }
+    if (!get_post_status_object(gsc_input($_GET, 'post_status'))) {
+        wp_safe_redirect(add_query_arg('post_status', 'pending'), 302);
+        exit;
+    }
+});
+
+add_filter('submenu_file', static function ($submenu, $parent) {
+    if ($parent !== 'edit.php?post_type=' . GSC_BUSINESS || !gsc_business_moderation_screen()) {
+        return $submenu;
+    }
+    $status = gsc_input($_GET, 'post_status');
+    return in_array($status, ['pending', 'publish'], true) ? $parent . '&post_status=' . $status : $submenu;
+}, 10, 2);
+
+add_filter('views_edit-' . GSC_BUSINESS, static function (array $views): array {
+    if (!gsc_business_moderation_screen()) {
+        return $views;
+    }
+
+    $status = gsc_input($_GET, 'post_status');
+    $counts = wp_count_posts(GSC_BUSINESS, 'readable');
+    $tabs = [];
+    foreach (['pending' => 'Pendentes', 'publish' => 'Publicados'] as $key => $label) {
+        $url = add_query_arg(['post_type' => GSC_BUSINESS, 'post_status' => $key], admin_url('edit.php'));
+        $tabs[$key] = sprintf(
+            '<a class="gsc-business-tab%s"%s href="%s">%s <span class="count">(%s)</span></a>',
+            $status === $key ? ' current' : '',
+            $status === $key ? ' aria-current="page"' : '',
+            esc_url($url),
+            esc_html($label),
+            esc_html(number_format_i18n($counts->$key ?? 0))
+        );
+    }
+
+    // Keep the other native status views, including drafts, returned items and trash.
+    $statuses = get_post_stati(['show_in_admin_status_list' => true]);
+    return $tabs + array_intersect_key($views, $statuses);
+}, 100);
+
+add_filter('manage_edit-' . GSC_BUSINESS . '_columns', static function (array $columns): array {
+    if (gsc_business_moderation_screen() && gsc_input($_GET, 'post_status') === 'pending') {
+        unset($columns['rank_math_seo_details'], $columns['rank_math_title'], $columns['rank_math_description']);
+    }
+    return $columns;
+}, 100);
+
+add_filter('post_row_actions', static function (array $actions, WP_Post $post): array {
+    if ($post->post_type === GSC_BUSINESS && $post->post_status === 'pending'
+        && isset($actions['edit']) && gsc_business_moderation_screen()) {
+        $actions['edit'] = sprintf(
+            '<a href="%s" aria-label="%s">Revisar ficha</a>',
+            esc_url(get_edit_post_link($post->ID, 'raw')),
+            esc_attr('Revisar ficha: ' . get_the_title($post))
+        );
+    }
+    return $actions;
+}, 10, 2);
+
+add_action('admin_head-edit.php', static function (): void {
+    if (!gsc_business_moderation_screen()) {
+        return;
+    }
+    ?>
+    <style>
+        .subsubsub:has(.gsc-business-tab) {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            float: none; margin: 16px 0; text-align: left; font-size: 0;
+        }
+        .subsubsub:has(.gsc-business-tab) a { font-size: 13px; }
+        .subsubsub a.gsc-business-tab {
+            display: inline-flex; align-items: center; gap: 6px;
+            box-sizing: border-box; min-height: 38px; padding: 6px 14px;
+            border: 1px solid #a7aaad; border-radius: 5px; background: #fff;
+            font-weight: 600; text-decoration: none;
+        }
+        .subsubsub a.gsc-business-tab.current {
+            border-color: #2271b1; background: #f0f6fc; color: #135e96;
+        }
+        .subsubsub a.gsc-business-tab .count { color: inherit; }
+        .wp-list-table .status-pending .row-actions { position: static; }
+        .wp-list-table .status-pending .row-actions .edit a { font-weight: 600; }
+    </style>
+    <?php
+});
+
 function gsc_owns(int $id, int $user = 0): bool {
     $item = get_post($id);
     $user = $user ?: get_current_user_id();

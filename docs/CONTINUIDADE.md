@@ -2,6 +2,12 @@
 
 Atualizado em 05/12/2026. Leia junto com AGENTS.md e confirme o estado atual no Git antes de agir.
 
+## Fila de aprovação de negócios — 10/12/2026
+
+O menu Negócios abre em Fila de aprovação. As fichas pendentes e publicadas têm listas próprias com contadores. O atalho Revisar ficha abre a moderação, e os filtros e demais estados continuam disponíveis.
+
+Guia de São Carlos 1.1.17 publicado e conferido por dois hashes, com dois backups recuperáveis por DPAPI. No WordPress, a entrada padrão mostrou Pendentes (0) e a seção Publicados mostrou quatro fichas. O endereço antigo com Todos preservou a busca ao abrir a fila. Home e Planos responderam HTTP 200. As próximas fichas enviadas pelo site podem ser acompanhadas em Negócios → Fila de aprovação.
+
 ## Assinaturas automáticas de São Carlos — 10/12/2026
 
 O WordPress recebeu o fluxo de assinatura por perfil, o painel de validade, a prioridade automática e a publicação do banner do Premium durante o período pago. O Básico permanece em R$ 19,90/mês e o Premium em R$ 39,90/mês. Os dois checkouts existentes de São Carlos abriram com os valores confirmados no Mercado Pago. A campanha gratuita da página de Planos continua disponível.
