@@ -8,7 +8,9 @@ O WordPress recebeu o fluxo de assinatura por perfil, o painel de validade, a pr
 
 A homologação simulada conferiu a ativação separada dos perfis Básico e Premium e o perfil Gratuito de controle. A busca exibiu Premium, Básico e Gratuito nessa ordem e o carrossel incluiu apenas o Premium entre os perfis de teste. O teste PHP conferiu aprovação, renovação, cancelamento, estorno e repetição segura. A consulta usa o limite de 10 faturas por página validado no sandbox do Guia de Poços.
 
-Os dez hashes foram verificados no WordPress de São Carlos, com Guia SC 1.1.16 e Destaques Premium 1.0.4. Há nove cópias recuperáveis dos arquivos anteriores, criptografadas por DPAPI. A página pública ainda encaminha aos links existentes e a ativação automática aguarda uma credencial de vendedor autorizada para São Carlos. O próximo passo é vincular a credencial, verificar o agendamento e concluir as duas assinaturas da homologação no Mercado Pago com o comprador fictício.
+Os dez hashes foram verificados no WordPress de São Carlos, com Guia SC 1.1.16 e Destaques Premium 1.0.4. Há nove cópias recuperáveis dos arquivos anteriores, criptografadas por DPAPI. Depois da autorização, São Carlos recebeu uma configuração de assinatura com a credencial da conta vendedora também usada por Poços. A API confirmou os dois planos ativos, a titularidade, os valores, a recorrência mensal e a consulta de faturas. A configuração anterior teve backup privado criptografado.
+
+A ativação automática está ligada em São Carlos. O WordPress confirmou a tabela de assinaturas e o agendamento. Os dois botões da página Planos abrem o fluxo de seleção de perfil e preservam o plano ao redirecionar para o login. Os Termos de Uso exibem a cobrança recorrente e o cancelamento. Nenhuma cobrança real foi iniciada durante a conferência. A prova de ponta a ponta no sandbox foi concluída em Poços para o mesmo módulo e em São Carlos há validação simulada de perfis e benefícios. O checkout fictício específico de São Carlos aguarda validação da conta de teste na homologação local.
 
 ## Última entrega
 
