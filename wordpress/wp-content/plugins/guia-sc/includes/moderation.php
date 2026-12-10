@@ -471,7 +471,15 @@ add_shortcode('gsc_dashboard', static function (): string {
             ?>
             <article class="gsc-panel">
                 <h3><?php echo esc_html($item->post_title); ?></h3>
-                <p><?php echo esc_html($state); ?> · <?php echo esc_html(gsc_is_premium($item->ID) ? 'Premium até ' . wp_date('d/m/Y', gsc_plan_until($item->ID)) : 'Plano gratuito'); ?></p>
+                <?php
+                $subscription = gsc_subscriptions_available() ? gsc_subscription_read($item->ID) : null;
+                $subscription_until = $subscription && (int) $subscription->owner_id === (int) $item->post_author
+                    ? (int) $subscription->benefit_until : 0;
+                $plan_label = $subscription_until > time() && isset(GSC_SUBSCRIPTION_TIERS[$subscription->tier])
+                    ? GSC_SUBSCRIPTION_TIERS[$subscription->tier]['label'] . ' até ' . wp_date('d/m/Y', $subscription_until)
+                    : (gsc_is_premium($item->ID) ? 'Premium até ' . wp_date('d/m/Y', gsc_plan_until($item->ID)) : 'Plano gratuito');
+                ?>
+                <p><?php echo esc_html($state . ' · ' . $plan_label); ?></p>
                 <?php if ($reason && in_array($item->post_status, ['gsc_returned', 'gsc_suspended'], true)) : ?><p><?php echo esc_html($reason); ?></p><?php endif; ?>
                 <?php $completeness = gsc_profile_completeness($item->ID); ?>
                 <div class="gsc-completeness">

@@ -23,7 +23,7 @@
             <h2 id="gsc-plans-compare-title">Planos para o seu negócio</h2>
             <p>Valores mensais por perfil</p>
         </div>
-        <p class="gsc-plans-note" id="gsc-plans-billing"><strong>Assinaturas pagas pelo Mercado Pago.</strong> Se você escolher o Básico ou o Premium, a primeira mensalidade será cobrada na adesão.</p>
+        <p class="gsc-plans-note" id="gsc-plans-billing"><strong>Cobrança mensal automática pelo Mercado Pago.</strong> Você pode cancelar a renovação na sua conta do Mercado Pago.</p>
         <div class="gsc-plans-grid">
             <?php foreach ($plans as $key => $plan) : ?>
                 <article class="gsc-plan gsc-plan--<?php echo esc_attr($key); ?>" aria-labelledby="gsc-plan-<?php echo esc_attr($key); ?>">
@@ -36,6 +36,13 @@
                 </article>
             <?php endforeach; ?>
         </div>
-        <p id="gsc-plans-activation" class="gsc-plans-note">Depois de assinar, envie o nome do negócio e o e-mail usado na assinatura para a equipe do Guia. A ativação no perfil acontece após conferência do pagamento. <a href="<?php echo esc_url('mailto:' . $support . '?subject=' . rawurlencode('Ativação de assinatura no Guia')); ?>">Solicitar ativação</a></p>
+        <p id="gsc-plans-activation" class="gsc-plans-note">
+            <?php if ($automatic) : ?>
+                Entre no Guia e selecione o perfil publicado que vai receber o plano. Os benefícios são ativados após a confirmação do pagamento pelo Mercado Pago.
+            <?php else : ?>
+                Depois de assinar, envie o nome do negócio e o e-mail usado na assinatura para a equipe do Guia.
+                <a href="<?php echo esc_url('mailto:' . $support . '?subject=' . rawurlencode('Ativação de assinatura no Guia')); ?>">Solicitar ativação</a>
+            <?php endif; ?>
+        </p>
     </section>
 </div>

@@ -345,6 +345,10 @@ add_action('rest_api_init', static function (): void {
 add_shortcode('gsc_checkout', static function (): string {
     global $wpdb;
     $listing = absint(gsc_input($_GET, 'negocio'));
+    $tier = gsc_input($_GET, 'assinatura');
+    if (isset(GSC_SUBSCRIPTION_TIERS[$tier]) && gsc_subscriptions_available()) {
+        return gsc_subscription_checkout_page($tier, $listing);
+    }
     if (!gsc_owns($listing) || get_post_status($listing) !== 'publish') {
         return '<p>Selecione um negócio publicado no <a href="' . esc_url(gsc_route('painel')) . '">seu painel</a>.</p>';
     }

@@ -37,7 +37,7 @@ A API da Sympla é destinada a produtores autenticados. A conexão direta depend
 
 ## Integrações e segredos
 
-Em **Planos**, o cadastro grátis leva ao Guia. As assinaturas de Básico e Premium levam aos planos mensais do Mercado Pago. Confira o pagamento na conta vendedora e vincule a assinatura ao perfil antes de ativar a prioridade em **Negócios → Prioridade na busca**. Para Premium, programe o banner em **Destaques Premium** pelo período pago e renove a validade após confirmar o próximo pagamento.
+O cadastro grátis continua disponível em **Planos**. Com a integração de assinaturas habilitada, o responsável entra no Guia, escolhe o perfil publicado e conclui o pagamento mensal no Mercado Pago. O Guia ativa e renova a prioridade conforme os pagamentos aprovados. O banner Premium usa a foto pública do perfil ou a imagem padrão durante o período pago. Banners editoriais ativos do mesmo perfil têm preferência. Para assinaturas contratadas pelo link genérico do Mercado Pago, confirme o pagamento e vincule o benefício em **Negócios → Prioridade na busca**.
 
 Forneça valores no gerenciador de segredos da hospedagem ou pelas constantes correspondentes no wp-config.php, fora da versão. O arquivo sob controle de versão contém apenas nomes de variáveis.
 
@@ -46,7 +46,8 @@ Forneça valores no gerenciador de segredos da hospedagem ou pelas constantes co
 | Google e Gmail | [Projetos OAuth, variáveis do servidor e autorização da conta remetente](google.md). |
 | SMTP | GSC_SMTP_HOST, GSC_SMTP_PORT, GSC_SMTP_USER, GSC_SMTP_PASSWORD, GSC_SMTP_FROM. Valide a configuração de envio e o remetente para o domínio do Guia. |
 | Pix | Habilite a chave pública de cobrança e o preço no painel. Confira o valor e o crédito real antes de aprovar o pedido. O comprovante é baixado exclusivamente pelo administrador. |
-| Mercado Pago | GSC_MP_TOKEN, GSC_MP_WEBHOOK_SECRET, GSC_MP_COLLECTOR_ID. Configure um webhook de pagamentos do Checkout Pro em /wp-json/gsc/v1/mercadopago ou /?rest_route=/gsc/v1/mercadopago com links por ID. Valide em teste com valores e identidade do recebedor e só então selecione o ambiente de produção. O código trata compras por período, com nova compra para renovar. |
+| Mercado Pago, assinaturas | GSC_MP_SUBSCRIPTIONS_TOKEN ou GSC_MP_TOKEN. Após confirmar conta vendedora, preços, recorrência e consulta de faturas, habilite gsc_subscriptions_enabled. O WordPress agenda a consulta a cada minuto. As renovações aprovadas estendem somente a validade do perfil vinculado. |
+| Mercado Pago, Checkout Pro avulso | GSC_MP_TOKEN, GSC_MP_WEBHOOK_SECRET, GSC_MP_COLLECTOR_ID. Configure um webhook de pagamentos do Checkout Pro em /wp-json/gsc/v1/mercadopago ou /?rest_route=/gsc/v1/mercadopago com links por ID. Valide em teste com valores e identidade do recebedor e só então selecione o ambiente de produção. O código trata compras por período, com nova compra para renovar. |
 | GA4 e Meta Pixel | IDs em Configurações → Guia de São Carlos. Os scripts só carregam após consentimento, e o cadastro externo é registrado na primeira ativação consentida em até 24 horas. |
 | Search Console | Código de verificação específico do domínio no painel. Confirme a propriedade e envie /wp-sitemap.xml com links amigáveis ou /?sitemap=index com links por ID. |
 

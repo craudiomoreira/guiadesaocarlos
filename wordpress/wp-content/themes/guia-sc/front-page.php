@@ -108,9 +108,13 @@
 
     <section class="gsc-cta" aria-labelledby="gsc-cta-title">
         <div><h2 id="gsc-cta-title">Seu negócio merece ser encontrado.</h2>
-        <p>Crie um perfil gratuito para divulgar seu trabalho em São Carlos.<?php if (function_exists('gsc_methods') && gsc_methods()) {
-            echo ' ' . esc_html('O destaque Premium está disponível a ' . gsc_plan_price() . '.');
-        } ?></p></div>
+        <p>Crie um perfil gratuito para divulgar seu trabalho em São Carlos.
+            <?php if (function_exists('gsc_subscriptions_available') && gsc_subscriptions_available()) : ?>
+                <a href="<?php echo esc_url(gsc_theme_url('planos')); ?>">Conheça os planos de divulgação</a>.
+            <?php elseif (function_exists('gsc_methods') && gsc_methods()) : ?>
+                <?php echo esc_html('O destaque Premium está disponível a ' . gsc_plan_price() . '.'); ?>
+            <?php endif; ?>
+        </p></div>
         <a class="gsc-button gsc-button--white" href="<?php echo esc_url(gsc_theme_url(is_user_logged_in() ? 'painel' : 'cadastro')); ?>">Cadastrar meu negócio</a>
     </section>
 </div>

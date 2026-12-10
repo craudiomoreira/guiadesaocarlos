@@ -2,6 +2,14 @@
 
 Atualizado em 05/12/2026. Leia junto com AGENTS.md e confirme o estado atual no Git antes de agir.
 
+## Assinaturas automáticas de São Carlos — 10/12/2026
+
+O WordPress recebeu o fluxo de assinatura por perfil, o painel de validade, a prioridade automática e a publicação do banner do Premium durante o período pago. O Básico permanece em R$ 19,90/mês e o Premium em R$ 39,90/mês. Os dois checkouts existentes de São Carlos abriram com os valores confirmados no Mercado Pago. A campanha gratuita da página de Planos continua disponível.
+
+A homologação simulada conferiu a ativação separada dos perfis Básico e Premium e o perfil Gratuito de controle. A busca exibiu Premium, Básico e Gratuito nessa ordem e o carrossel incluiu apenas o Premium entre os perfis de teste. O teste PHP conferiu aprovação, renovação, cancelamento, estorno e repetição segura. A consulta usa o limite de 10 faturas por página validado no sandbox do Guia de Poços.
+
+Os dez hashes foram verificados no WordPress de São Carlos, com Guia SC 1.1.16 e Destaques Premium 1.0.4. Há nove cópias recuperáveis dos arquivos anteriores, criptografadas por DPAPI. A página pública ainda encaminha aos links existentes e a ativação automática aguarda uma credencial de vendedor autorizada para São Carlos. O próximo passo é vincular a credencial, verificar o agendamento e concluir as duas assinaturas da homologação no Mercado Pago com o comprador fictício.
+
 ## Última entrega
 
 Melhorias solicitadas após dois áudios e um vídeo de teste de cadastro no celular:

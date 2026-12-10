@@ -37,6 +37,7 @@ function gsc_install(): void {
     gsc_register_directory();
     gsc_ensure_roles();
     gsc_install_payments();
+    gsc_install_subscriptions();
     gsc_install_notifications();
     gsc_install_metrics();
     gsc_seed_pages(gsc_page_definitions());

@@ -402,7 +402,12 @@ add_action('template_redirect', static function (): void {
         $checkout = is_page('checkout');
         $field = $checkout ? 'negocio' : 'editar';
         $id = absint(gsc_input($_GET, $field));
-        $next = gsc_route($checkout ? 'checkout' : 'painel', $id ? [$field => $id] : []);
+        $args = $id ? [$field => $id] : [];
+        $tier = gsc_input($_GET, 'assinatura');
+        if ($checkout && isset(GSC_SUBSCRIPTION_TIERS[$tier]) && gsc_subscriptions_available()) {
+            $args['assinatura'] = $tier;
+        }
+        $next = gsc_route($checkout ? 'checkout' : 'painel', $args);
         gsc_redirect(gsc_route('entrar', ['redirect_to' => $next]));
     }
     if (is_user_logged_in() && is_page(['cadastro', 'entrar', 'recuperar-senha'])) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Guia de São Carlos — Destaques Premium
  * Description: Campanhas com fotos, ordem e período de exibição na página inicial.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Requires at least: 6.6
  * Requires PHP: 8.1
  */
@@ -10,7 +10,7 @@
 defined('ABSPATH') || exit;
 
 const GSC_PREMIUM_SLIDE = 'gsc_premium_slide';
-const GSC_PREMIUM_VERSION = '1.0.3';
+const GSC_PREMIUM_VERSION = '1.0.4';
 
 add_action('init', static function (): void {
     register_post_type(GSC_PREMIUM_SLIDE, [
@@ -95,17 +95,25 @@ function gsc_premium_render_slide(int $id, WP_Post $business, array $campaign, i
                 <p><?php echo esc_html($name); ?></p>
             </div>
             <h3><?php echo esc_html($campaign['headline']); ?></h3>
-            <p class="gsc-premium-slide__invitation"><?php echo esc_html($campaign['invitation']); ?></p>
+            <?php if ($campaign['invitation'] !== '') : ?>
+                <p class="gsc-premium-slide__invitation"><?php echo esc_html($campaign['invitation']); ?></p>
+            <?php endif; ?>
             <div class="gsc-premium-slide__actions">
                 <a class="gsc-premium-slide__cta" href="<?php echo esc_url(get_permalink($business)); ?>"><?php echo esc_html($campaign['cta']); ?> <span aria-hidden="true">↗</span></a>
                 <?php if ($instagram) : ?><a class="gsc-premium-slide__social" href="<?php echo esc_url($instagram); ?>">Instagram</a><?php endif; ?>
             </div>
         </div>
         <div class="gsc-premium-slide__media">
-            <?php echo wp_get_attachment_image($image, 'large', false, [
-                'class' => 'gsc-premium-slide__photo', 'style' => "object-position:center {$position}%;transform:scale({$scale})",
-                'sizes' => '(max-width: 660px) calc(100vw - 44px), 680px', 'loading' => 'lazy',
-            ]); ?>
+            <?php if ($image) {
+                echo wp_get_attachment_image($image, 'large', false, [
+                    'class' => 'gsc-premium-slide__photo', 'style' => "object-position:center {$position}%;transform:scale({$scale})",
+                    'sizes' => '(max-width: 660px) calc(100vw - 44px), 680px', 'loading' => 'lazy',
+                ]);
+            } elseif (function_exists('gsc_theme_local_asset')) {
+                ?>
+                <img class="gsc-premium-slide__photo" loading="lazy" alt="" src="<?php echo esc_url(gsc_theme_local_asset('catedral.webp')); ?>">
+                <?php
+            } ?>
         </div>
     </article>
     <?php
@@ -115,6 +123,7 @@ function gsc_premium_render_slide(int $id, WP_Post $business, array $campaign, i
 function gsc_premium_public_slides(int $now): array {
     $slides = [];
     $next = null;
+    $featured = [];
     foreach (gsc_premium_list(['publish']) as $post) {
         $campaign = gsc_premium_campaign($post->ID);
         $period = gsc_premium_period($campaign);
@@ -126,9 +135,32 @@ function gsc_premium_public_slides(int $now): array {
         }
         if ($period[0] <= $now) {
             $slides[] = gsc_premium_render_slide($post->ID, $business, $campaign, $image);
+            $featured[$business->ID] = true;
         }
         $change = $period[0] > $now ? $period[0] : $period[1];
         $next = $next === null ? $change : min($next, $change);
+    }
+    if (function_exists('gsc_subscriptions_available') && gsc_subscriptions_available()) {
+        global $wpdb;
+        $paid = $wpdb->get_results($wpdb->prepare(
+            "SELECT s.listing_id, s.benefit_until FROM %i s JOIN %i p ON p.ID = s.listing_id
+             AND p.post_author = s.owner_id WHERE s.tier = 'premium' AND s.benefit_until > %d ORDER BY s.listing_id",
+            gsc_subscriptions_table(), $wpdb->posts, $now
+        ));
+        foreach ($paid as $subscription) {
+            $business = gsc_premium_business((int) $subscription->listing_id);
+            if (!$business || isset($featured[$business->ID])) {
+                continue;
+            }
+            $image = (int) get_post_thumbnail_id($business);
+            $campaign = [
+                'headline' => get_the_title($business), 'invitation' => '', 'cta' => 'Conhecer o negócio',
+                'logo' => 0, 'position' => 50, 'zoom' => 100,
+            ];
+            $slides[] = gsc_premium_render_slide(-$business->ID, $business, $campaign, $image && wp_attachment_is_image($image) ? $image : 0);
+            $expires = (int) $subscription->benefit_until;
+            $next = $next === null ? $expires : min($next, $expires);
+        }
     }
     return ['slides' => $slides, 'refresh_in' => $next === null ? null : $next - $now];
 }

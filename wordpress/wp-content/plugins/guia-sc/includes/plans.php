@@ -16,6 +16,7 @@ add_action('wp_enqueue_scripts', static function (): void {
 add_shortcode('gsc_public_plans', static function (): string {
     $registration = is_user_logged_in() ? gsc_route('painel') : gsc_route('cadastro');
     $support = sanitize_email(gsc_options()['email']) ?: 'contato@guiadesaocarlos.com.br';
+    $automatic = gsc_subscriptions_available();
     $plans = [
         'free' => [
             'name' => 'Free', 'price' => 0,
@@ -23,15 +24,17 @@ add_shortcode('gsc_public_plans', static function (): string {
             'url' => $registration, 'button' => 'Começar grátis',
         ],
         'basic' => [
-            'name' => 'Básico', 'price' => 2490,
+            'name' => 'Básico', 'price' => GSC_SUBSCRIPTION_TIERS['basic']['cents'],
             'features' => ['Tudo do Free', 'Prioridade na busca sobre o Free'],
-            'url' => 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=723d455059bd44dd9cf6b04867dc5806',
+            'url' => $automatic ? gsc_route('checkout', ['assinatura' => 'basic'])
+                : 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=723d455059bd44dd9cf6b04867dc5806',
             'button' => 'Assinar Básico',
         ],
         'premium' => [
-            'name' => 'Premium', 'price' => 6990,
-            'features' => ['Tudo do Básico', 'Primeira prioridade entre os resultados da busca', 'Banner na página inicial em rodízio durante todo o período pago'],
-            'url' => 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=f88e13d5c9a1412f90f3b94505c4e7e4',
+            'name' => 'Premium', 'price' => GSC_SUBSCRIPTION_TIERS['premium']['cents'],
+            'features' => ['Tudo do Básico', 'Primeira prioridade entre os resultados da busca', 'Banner no slider de destaques da página inicial, em rodízio durante todo o período pago'],
+            'url' => $automatic ? gsc_route('checkout', ['assinatura' => 'premium'])
+                : 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=f88e13d5c9a1412f90f3b94505c4e7e4',
             'button' => 'Assinar Premium',
         ],
     ];
@@ -39,6 +42,24 @@ add_shortcode('gsc_public_plans', static function (): string {
     ob_start();
     require dirname(__DIR__) . '/templates/plans.php';
     return (string) ob_get_clean();
+});
+
+add_filter('the_title', static function (string $title, $id = 0): string {
+    $tier = gsc_input($_GET, 'assinatura');
+    if ((int) $id === get_queried_object_id() && is_page('checkout') && gsc_subscriptions_available() && isset(GSC_SUBSCRIPTION_TIERS[$tier])) {
+        return 'Assinatura do plano ' . GSC_SUBSCRIPTION_TIERS[$tier]['label'];
+    }
+    return $title;
+}, 10, 2);
+
+add_filter('the_content', static function (string $content): string {
+    if (is_page('termos') && in_the_loop() && is_main_query() && gsc_subscriptions_available()) {
+        $plans_url = esc_url(gsc_route('planos'));
+        $content .= '<h2>Assinaturas Básico e Premium</h2>'
+            . '<p>Os valores estão na <a href="' . $plans_url . '">página de Planos</a>. As assinaturas têm cobrança mensal automática pelo Mercado Pago. O cliente pode cancelar a renovação na sua conta do Mercado Pago.</p>'
+            . '<p>A ativação e a renovação dos benefícios ocorrem no perfil selecionado após a confirmação de cada pagamento. Ao cancelar a renovação, os benefícios continuam até o fim do período pago, sujeito à confirmação do pagamento.</p>';
+    }
+    return $content;
 });
 
 add_filter('posts_orderby', static function (string $orderby, WP_Query $query): string {
@@ -55,7 +76,13 @@ add_filter('posts_orderby', static function (string $orderby, WP_Query $query): 
         GSC_SEARCH_PLAN_DATES['premium'], $wpdb->postmeta, $wpdb->posts,
         GSC_SEARCH_PLAN_DATES['basic'], GSC_SEARCH_PLAN_DATES['premium'], $now
     );
-    return "(CASE WHEN {$paid_premium} THEN 2 ELSE {$manual_priority} END) DESC"
+    $recurring_priority = gsc_subscriptions_available() ? $wpdb->prepare(
+        "COALESCE((SELECT CASE WHEN subscription.tier = 'premium' THEN 2 ELSE 1 END
+          FROM %i subscription WHERE subscription.listing_id = %i.ID
+          AND subscription.owner_id = %i.post_author AND subscription.benefit_until > %d), 0)",
+        gsc_subscriptions_table(), $wpdb->posts, $wpdb->posts, $now
+    ) : '0';
+    return "GREATEST(CASE WHEN {$paid_premium} THEN 2 ELSE {$manual_priority} END, {$recurring_priority}) DESC"
         . ($orderby ? ", {$orderby}" : '') . ", {$wpdb->posts}.ID DESC";
 }, 10, 2);
 
