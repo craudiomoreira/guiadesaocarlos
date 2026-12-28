@@ -205,3 +205,8 @@ Destaques Premium 1.0.3 enviado à main e publicado no WordPress na revisão `04
 No painel autenticado, cada teste partiu dos dois campos vazios. Primeiro dia em 09/12/2026 e últimos dias em 08/01/2027, 08/02/2027 e 08/03/2027 para 1, 2 e 3 meses, respectivamente. A data inicial definida manualmente e os limites de mês e ano bissexto foram conferidos no teste local.
 
 O banner de teste GGX Engenharia, ID 293, foi salvo e conferido como rascunho com negócio vinculado, título, convite, botão, capa já cadastrada e período de 09/12/2026 a 08/01/2027. O banner anterior, ID 292, estava publicado com campos vazios. Próximo passo, se o usuário solicitar colocar o banner no ar, revisar o rascunho e publicar a campanha.
+
+
+## 28/12/2026 — Qualidade dos convites
+
+Complemento 1.0.0 compartilhado com o outro Guia. Replicar melhorias de captação nos dois projetos. Exige MX explícito com endereço resolvido e bloqueia Oi, BrTurbo e Superig. Falhas de DNS devem ser revistas. BOL permanece sujeito à verificação normal. Priorizar autônomos e pequenos negócios locais. Novos rascunhos padrão do Maps destacam o plano gratuito. Ferramentas → Qualidade dos convites mostra domínios e visitas consentidas ao cadastro. Testes PHP passaram. Sem disparo. Validar na próxima coleta o texto e monitorar visitas após os próximos envios autorizados. Publicado e conferido byte a byte, ativo com Guia Convida 0.4.14. Fila de 80 em 44 domínios sem pendências.
