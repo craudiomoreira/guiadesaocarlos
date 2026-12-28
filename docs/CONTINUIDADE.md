@@ -210,3 +210,7 @@ O banner de teste GGX Engenharia, ID 293, foi salvo e conferido como rascunho co
 ## 28/12/2026 — Qualidade dos convites
 
 Complemento 1.0.0 compartilhado com o outro Guia. Replicar melhorias de captação nos dois projetos. Exige MX explícito com endereço resolvido e bloqueia Oi, BrTurbo e Superig. Falhas de DNS devem ser revistas. BOL permanece sujeito à verificação normal. Priorizar autônomos e pequenos negócios locais. Novos rascunhos padrão do Maps destacam o plano gratuito. Ferramentas → Qualidade dos convites mostra domínios e visitas consentidas ao cadastro. Testes PHP passaram. Sem disparo. Validar na próxima coleta o texto e monitorar visitas após os próximos envios autorizados. Publicado e conferido byte a byte, ativo com Guia Convida 0.4.14. Fila de 80 em 44 domínios sem pendências.
+
+## 28/12/2026 — Nova coleta de convites
+
+100 endereços novos em 75 domínios, conferidos por igualdade exata em Guia Convida → Convites → Prontos. Fila final de 140, incluindo 40 anteriores. Pesquisa em canais públicos dos negócios, revisão de duplicatas e DNS pelo complemento 1.0.0, texto gratuito conferido por amostragem. Nenhum disparo nesta coleta. A validação de domínio não confirma a caixa individual. Usar Prontos para a contagem de elegíveis, pois o painel de DNS considera apenas o estágio registrado. Próximo passo após envio autorizado é acompanhar visitas consentidas, devoluções e cadastros. Sem alteração nos plugins.
